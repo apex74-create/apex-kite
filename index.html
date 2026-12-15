@@ -164,6 +164,14 @@
     padding: 9px 14px; cursor: pointer; border-radius: 4px;
   }
   #trailBtn:active { background: #1d3d1a; }
+  #camBtn {
+    font-family: inherit; font-size: 12.5px; letter-spacing: 1px;
+    background: #10240f; color: #cfe6cf; border: 1px solid #3d6b3d;
+    padding: 9px 14px; cursor: pointer; border-radius: 4px;
+  }
+  #camBtn:active { background: #1d3d1a; }
+  #camBtn.chase { background: #1e4d1e; color: #eaffea; border-color: #69f06e;
+    box-shadow: 0 0 8px rgba(105, 240, 110, 0.35); }
   #beatLamp {
     width: 14px; height: 14px; border-radius: 50%;
     background: #3a2408; border: 1px solid #ff9d2e;
@@ -259,6 +267,7 @@
       <div class="row"><span class="k">YAW RATE</span><span class="v" id="rYaw">0&deg;/s</span></div>
       <div class="row"><span class="k">THRUST SCALE</span><span class="v" id="rScale">1.00</span></div>
       <div class="row"><span class="k">LOCK</span><span class="v" id="rLock">ALL LOCKED</span></div>
+      <div class="row"><span class="k">CAMERA</span><span class="v" id="rCam">FOLLOW</span></div>
     </div>
 
     <div class="box">
@@ -282,6 +291,7 @@
     <div id="showRow">
       <button id="showBtn">SHOW MODE: OFF</button>
       <button id="trailBtn">CLEAR TRAIL</button>
+      <button id="camBtn">CAMERA: FOLLOW</button>
       <div id="beatLamp"></div>
       <span id="patternName">PATTERN: &mdash;</span>
     </div>
@@ -700,9 +710,83 @@ function computeTargetPxPerM() {
   var fit = 0.44 * Math.min(canvas.width, canvas.height) / maxR;
   return Math.max(VIEW_PX_MIN, Math.min(VIEW_PX_MAX, fit));
 }
+/* ---------------------------------------------------------------------
+   OWNER AMENDMENT — CHASE CAMERA (Dec 15, 2026): a third-person seat.
+   FOLLOW is the original ride-along view: the frame centres on the
+   craft and the glyph flies at full drawing scale. CHASE plants a
+   camera in the world where the pilot engages it; the frame centres
+   between the camera and the craft and frames both (plus home and the
+   trail), so the pilot flies the craft OUT and AWAY from the camera
+   and watches it operate in space — the glyph drawn riding the view
+   scale down as the distance grows, its trail drawn behind it across
+   the field, its heading, vector and lock rings readable from outside.
+   Toggling back to FOLLOW re-seats the ride-along exactly as before;
+   toggling into CHASE again re-plants the camera at the craft.
+   Rendering only — no flight-logic number changes; stepSim untouched.
+   --------------------------------------------------------------------- */
+var cam = { mode: "FOLLOW", e: 0.0, n: 0.0 };   // chase camera's world seat
+var viewC = { e: 0.0, n: 0.0 };                // eased frame centre (world)
+function camDistM() { return Math.hypot(sim.posE - cam.e, sim.posN - cam.n); }
+function setCamMode(mode) {
+  if (mode === cam.mode) return;
+  cam.mode = mode;
+  if (mode === "CHASE") {
+    cam.e = sim.posE; cam.n = sim.posN;      // the camera plants where the craft is
+    viewC.e = sim.posE; viewC.n = sim.posN;  // no frame jump on the switch
+  }
+  var b = el("camBtn");
+  if (b) {
+    b.textContent = "CAMERA: " + mode;
+    if (mode === "CHASE") b.classList.add("chase"); else b.classList.remove("chase");
+  }
+}
+function computeChaseTarget() {
+  /* centre: midpoint of camera and craft; radius: the farthest of the
+     camera, the craft, home and every trail point from that centre */
+  var ce = (cam.e + sim.posE) / 2, cn = (cam.n + sim.posN) / 2;
+  var maxR = Math.max(Math.hypot(cam.e - ce, cam.n - cn),
+                      Math.hypot(sim.posE - ce, sim.posN - cn),
+                      Math.hypot(ce, cn));
+  for (var i = 0; i < pathTrail.length; i++) {
+    var d = Math.hypot(pathTrail[i].e - ce, pathTrail[i].n - cn);
+    if (d > maxR) maxR = d;
+  }
+  var target = VIEW_PX_MAX;
+  if (maxR >= 6.0) {
+    var avail = 0.44 * Math.min(canvas.width, canvas.height);
+    /* reserve the craft glyph's own extent (nose reach + its labels)
+       past the farthest framed point, so the craft and the camera
+       marker never clip the field's edge at full excursion */
+    var glyphPx = Math.max(110, 430 * (avail / maxR) / VIEW_PX_MAX);
+    var fit = Math.max(30, avail - (0.30 * glyphPx + 60)) / maxR;
+    target = Math.max(VIEW_PX_MIN, Math.min(VIEW_PX_MAX, fit));
+  }
+  /* tracking-shot bias: lean the returned centre a little into the
+     craft's motion, so a fast craft sits back in the frame instead of
+     crowding the edge it is flying toward (centre only — the fit
+     above is computed from the true midpoint and is unchanged) */
+  ce += sim.velE * 0.55; cn += sim.velN * 0.55;
+  return { pxPerM: target, ce: ce, cn: cn };
+}
 function stepView(dt) {
-  var target = computeTargetPxPerM();
-  view.pxPerM += (target - view.pxPerM) * (1.0 - Math.exp(-dt / 0.9));
+  if (cam.mode === "CHASE") {
+    var t = computeChaseTarget();
+    view.pxPerM += (t.pxPerM - view.pxPerM) * (1.0 - Math.exp(-dt / 0.9));
+    var k = 1.0 - Math.exp(-dt / 0.6);
+    viewC.e += (t.ce - viewC.e) * k;
+    viewC.n += (t.cn - viewC.n) * k;
+  } else {
+    var target = computeTargetPxPerM();
+    view.pxPerM += (target - view.pxPerM) * (1.0 - Math.exp(-dt / 0.9));
+    viewC.e = sim.posE; viewC.n = sim.posN;
+  }
+}
+/* The craft glyph's drawing scale: full size riding along (FOLLOW);
+   in CHASE it rides the view scale down as the craft recedes, floored
+   so the Neo Knuckle rings and state words stay legible at distance. */
+function craftDrawScale(baseScale) {
+  if (cam.mode !== "CHASE") return baseScale;
+  return Math.max(110, baseScale * view.pxPerM / VIEW_PX_MAX);
 }
 
 /* A preset request — from the seat buttons. The seat holds over stick
@@ -777,7 +861,9 @@ function velocityAzDeg() {
 }
 
 /* ---------------------------------------------------------------------
-   RENDERING — top view, north up, camera follows the craft.
+   RENDERING — top view, north up. FOLLOW: the camera rides the craft.
+   CHASE: a third-person camera planted in the world; the frame centres
+   between camera and craft and the craft is drawn out in the field.
    Body FRD to screen: forward = heading direction, right = heading+90.
    --------------------------------------------------------------------- */
 var canvas = document.getElementById("sky");
@@ -800,19 +886,87 @@ function bodyToScreen(bx, by, cx, cy, scale, headingRad) {
   return [cx + wE * scale, cy - wN * scale];
 }
 
+/* ---------------------------------------------------------------------
+   RENDER STATE (owner amendment, Dec 15, 2026 — "smooth and super
+   realistic"): the sim advances in fixed 1/120 s steps from an
+   accumulator in the frame loop, and the DRAWN state interpolates
+   between the last two sim states, so the motion the eye gets is
+   continuous at any refresh rate — no step, no jitter. The sim itself
+   is untouched by this layer: the bench drives stepSim directly and
+   never sees it, and the HOVER / VECTOR_115 figures stand as measured.
+   --------------------------------------------------------------------- */
+function snapshotSim() {
+  var t = {};
+  TIP_NAMES.forEach(function (n) {
+    t[n] = { tilt: sim.node.tips[n].tilt, azimuth: sim.node.tips[n].azimuth };
+  });
+  return { posE: sim.posE, posN: sim.posN, altitudeM: sim.altitudeM,
+           headingDeg: sim.headingDeg, velE: sim.velE, velN: sim.velN, tips: t };
+}
+function lerpSnap(a, b, f) {
+  var t = {};
+  TIP_NAMES.forEach(function (n) {
+    t[n] = { tilt: a.tips[n].tilt + (b.tips[n].tilt - a.tips[n].tilt) * f,
+             azimuth: a.tips[n].azimuth + (b.tips[n].azimuth - a.tips[n].azimuth) * f };
+  });
+  var dh = b.headingDeg - a.headingDeg;
+  dh = dh - 360 * Math.round(dh / 360);
+  return { posE: a.posE + (b.posE - a.posE) * f,
+           posN: a.posN + (b.posN - a.posN) * f,
+           altitudeM: a.altitudeM + (b.altitudeM - a.altitudeM) * f,
+           headingDeg: a.headingDeg + dh * f,
+           velE: a.velE + (b.velE - a.velE) * f,
+           velN: a.velN + (b.velN - a.velN) * f, tips: t };
+}
+var RS = null;                 // the interpolated state drawSky reads
+var prevSnap = null, simAcc = 0.0;
+var SIM_STEP = 1 / 120;
+var windT = 0.0;               // the air's own clock (rendering only)
+
+/* wind motes: dust on two parallax layers, scattered by golden-ratio
+   fractions so the field is even and the stills are reproducible */
+var motes = [];
+for (var mi0 = 0; mi0 < 120; mi0++) {
+  motes.push({ u: (mi0 * 0.6180339887) % 1, v: (mi0 * 0.3819660113) % 1,
+               layer: mi0 % 2 });
+}
+
 function drawSky(nowMs) {
   var W = canvas.width, H = canvas.height;
   var narrowField = W < 560;
   var cx = W / 2, cy = narrowField ? H * 0.46 : H / 2;
   ctx.fillStyle = "#0a120a";
   ctx.fillRect(0, 0, W, H);
+  /* the interpolated render state (falls back to the live sim when the
+     frame loop has not run yet — the bench hooks draw that way) */
+  var RSN = RS || snapshotSim();
+
+  /* the frame centre in world coords: the craft itself in FOLLOW, the
+     eased camera↔craft midpoint in CHASE */
+  var vcE = (cam.mode === "CHASE") ? viewC.e : RSN.posE;
+  var vcN = (cam.mode === "CHASE") ? viewC.n : RSN.posN;
 
   /* ground grid: one line every 10 m, scrolling with the camera */
   var pxPerM = view.pxPerM;
+  if (cam.mode === "CHASE") {
+    /* far ground first: a coarser grid riding at half parallax, dimmer
+       — depth between the pilot's ground and the craft's ground */
+    ctx.strokeStyle = "rgba(38, 84, 44, 0.35)";
+    ctx.lineWidth = 1;
+    var cellF = 40 * pxPerM * 0.5;
+    var offFE = pyMod(vcE * 0.5 * pxPerM, cellF), offFN = pyMod(vcN * 0.5 * pxPerM, cellF);
+    var fx, fy;
+    for (fx = -offFE; fx < W; fx += cellF) {
+      ctx.beginPath(); ctx.moveTo(fx, 0); ctx.lineTo(fx, H); ctx.stroke();
+    }
+    for (fy = -offFN; fy < H; fy += cellF) {
+      ctx.beginPath(); ctx.moveTo(0, fy); ctx.lineTo(W, fy); ctx.stroke();
+    }
+  }
   ctx.strokeStyle = "#16301a";
   ctx.lineWidth = 1;
-  var offE = pyMod(sim.posE * pxPerM, 10 * pxPerM);
-  var offN = pyMod(sim.posN * pxPerM, 10 * pxPerM);
+  var offE = pyMod(vcE * pxPerM, 10 * pxPerM);
+  var offN = pyMod(vcN * pxPerM, 10 * pxPerM);
   var x, y;
   for (x = -offE; x < W; x += 10 * pxPerM) {
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
@@ -821,8 +975,33 @@ function drawSky(nowMs) {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
   }
 
+  /* wind motes: world-anchored dust streaked along the apparent flow
+     (wind minus craft velocity) — the air made visible, so speed and
+     drift read on the field. Pure drawing; the model never feels it. */
+  var windE = 1.6 * Math.sin(windT * 0.11) + 0.9 * Math.sin(windT * 0.043 + 1.7);
+  var windN = 1.3 * Math.cos(windT * 0.09 + 0.6) + 0.8 * Math.sin(windT * 0.031);
+  var flowE = windE - RSN.velE, flowN = windN - RSN.velN;
+  var flLen = Math.hypot(flowE, flowN);
+  if (flLen > 0.4) {
+    var visW = W / pxPerM;
+    var moteBox = Math.min(340, Math.max(70, visW * 1.4));
+    ctx.lineWidth = 1;
+    for (var mi = 0; mi < motes.length; mi++) {
+      var mo = motes[mi];
+      var par = mo.layer === 0 ? 0.55 : 1.0;
+      var rx = pyMod(mo.u * moteBox - vcE * par + moteBox / 2, moteBox) - moteBox / 2;
+      var ry = pyMod(mo.v * moteBox - vcN * par + moteBox / 2, moteBox) - moteBox / 2;
+      var mx = cx + rx * pxPerM * par, my = cy - ry * pxPerM * par;
+      if (mx < -24 || mx > W + 24 || my < -24 || my > H + 24) continue;
+      var sl = Math.min(26, 4 + flLen * 2.2) * (mo.layer === 0 ? 0.6 : 1.0);
+      ctx.strokeStyle = mo.layer === 0 ? "rgba(126, 231, 199, 0.10)" : "rgba(126, 231, 199, 0.22)";
+      ctx.beginPath(); ctx.moveTo(mx, my);
+      ctx.lineTo(mx - flowE / flLen * sl, my + flowN / flLen * sl); ctx.stroke();
+    }
+  }
+
   /* home pad at world origin */
-  var hx = cx - sim.posE * pxPerM, hy = cy + sim.posN * pxPerM;
+  var hx = cx - vcE * pxPerM, hy = cy + vcN * pxPerM;
   if (hx > -60 && hx < W + 60 && hy > -60 && hy < H + 60) {
     ctx.strokeStyle = "#3d6b3d"; ctx.lineWidth = 2;
     ctx.strokeRect(hx - 22, hy - 22, 44, 44);
@@ -836,31 +1015,90 @@ function drawSky(nowMs) {
   ctx.beginPath(); ctx.moveTo(W - 26, 30); ctx.lineTo(W - 31, 44); ctx.lineTo(W - 21, 44);
   ctx.closePath(); ctx.fillStyle = "#7fae7f"; ctx.fill();
 
-  var headingRad = deg2rad(sim.headingDeg);
+  var headingRad = deg2rad(RSN.headingDeg);
+  /* render-side attitude: the glyph banks into lateral acceleration,
+     eased — a feel layer on the drawing only; the model never sees it,
+     and the bench numbers are computed from the sim, not the drawing */
+  if (drawSky._lastMs == null) {
+    drawSky._lastMs = nowMs; drawSky._pvE = RSN.velE; drawSky._pvN = RSN.velN; drawSky._lean = 0;
+  }
+  var fdt = Math.min(0.1, Math.max(0.001, (nowMs - drawSky._lastMs) / 1000));
+  var accE = (RSN.velE - drawSky._pvE) / fdt, accN = (RSN.velN - drawSky._pvN) / fdt;
+  drawSky._pvE = RSN.velE; drawSky._pvN = RSN.velN; drawSky._lastMs = nowMs;
+  var aRight = accE * Math.cos(headingRad) - accN * Math.sin(headingRad);
+  var leanTgt = Math.max(-0.30, Math.min(0.30, aRight * 0.011));
+  drawSky._lean += (leanTgt - drawSky._lean) * (1 - Math.exp(-fdt / 0.18));
+  var lean = drawSky._lean;
+  /* the craft's screen point: the frame centre in FOLLOW (kx = cx,
+     ky = cy, exactly as before); out in the field in CHASE */
+  var kx = cx + (RSN.posE - vcE) * pxPerM, ky = cy - (RSN.posN - vcN) * pxPerM;
   /* px per metre on the craft drawing. On narrow fields the craft scales
      down (and rides a touch high, see cy above) so the Neo Knuckle
      sockets at its tips never pass behind the corner stick docks at any
-     heading — the lock cycle stays legible on a handset. */
+     heading — the lock cycle stays legible on a handset. In CHASE the
+     scale rides the view down as the craft recedes (craftDrawScale). */
   var craftScale = 430;
   if (narrowField) craftScale = Math.max(190, Math.min(300, W * (W <= 400 ? 0.55 : 0.60)));
-  var nose = bodyToScreen(VERTICES.nose[0], VERTICES.nose[1], cx, cy, craftScale, headingRad);
-  var aR = bodyToScreen(VERTICES.aft_right[0], VERTICES.aft_right[1], cx, cy, craftScale, headingRad);
-  var aL = bodyToScreen(VERTICES.aft_left[0], VERTICES.aft_left[1], cx, cy, craftScale, headingRad);
+  var followScale = craftScale;
+  craftScale = craftDrawScale(craftScale);
+  /* glyph furniture factor: 1 whenever the glyph flies at its FOLLOW
+     size; in CHASE the rings, hub and label offsets ride the shrink
+     part-way down so the small craft stays one coherent glyph */
+  var gf = craftScale / followScale;
+  var gfO = Math.max(0.55, Math.min(1, gf));
+  var nose = bodyToScreen(VERTICES.nose[0], VERTICES.nose[1], kx, ky, craftScale, headingRad + lean);
+  var aR = bodyToScreen(VERTICES.aft_right[0], VERTICES.aft_right[1], kx, ky, craftScale, headingRad + lean);
+  var aL = bodyToScreen(VERTICES.aft_left[0], VERTICES.aft_left[1], kx, ky, craftScale, headingRad + lean);
+
+  /* CHASE furniture: the planted camera's seat, its sight line to the
+     craft, and the craft's altitude shadow on the ground below it */
+  var camSX = 0, camSY = 0;
+  if (cam.mode === "CHASE") {
+    camSX = cx + (cam.e - vcE) * pxPerM; camSY = cy - (cam.n - vcN) * pxPerM;
+    ctx.strokeStyle = "rgba(207, 230, 207, 0.22)"; ctx.lineWidth = 1;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath(); ctx.moveTo(camSX, camSY); ctx.lineTo(kx, ky); ctx.stroke();
+    ctx.setLineDash([]);
+    var shOff = RSN.altitudeM * pxPerM * 0.35;
+    ctx.beginPath();
+    ctx.moveTo(nose[0] + shOff, nose[1] + shOff);
+    ctx.lineTo(aR[0] + shOff, aR[1] + shOff);
+    ctx.lineTo(aL[0] + shOff, aL[1] + shOff);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.38)"; ctx.fill();
+    ctx.strokeStyle = "rgba(207, 230, 207, 0.18)"; ctx.lineWidth = 1;
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.moveTo(kx + shOff, ky + shOff); ctx.lineTo(kx, ky); ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
   /* velocity vector — the line the craft is actually travelling */
-  var spd = speedMps();
+  var spd = Math.hypot(RSN.velE, RSN.velN);
   if (spd > 0.05) {
     ctx.strokeStyle = "#9fe870"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + sim.velE * 16, cy - sim.velN * 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(kx, ky);
+    ctx.lineTo(kx + RSN.velE * 16, ky - RSN.velN * 16); ctx.stroke();
+  }
+  /* speed streaks: at pace, the air slips past the glyph */
+  if (spd > 3) {
+    var ux = RSN.velE / spd, uy = -RSN.velN / spd;
+    ctx.strokeStyle = "rgba(159, 232, 112, 0.16)"; ctx.lineWidth = 2;
+    for (var si2 = -2; si2 <= 2; si2++) {
+      var ox = -uy * si2 * 13 * gfO, oy = ux * si2 * 13 * gfO;
+      var bl = Math.min(64, spd * 5) * (1 - Math.abs(si2) * 0.18);
+      ctx.beginPath();
+      ctx.moveTo(kx + ox - ux * 26 * gfO, ky + oy - uy * 26 * gfO);
+      ctx.lineTo(kx + ox - ux * (26 * gfO + bl), ky + oy - uy * (26 * gfO + bl));
+      ctx.stroke();
+    }
   }
   /* demanded travel azimuth (ghost) */
   if (sim.cmd.travelSpeedMps > 0.05) {
-    var gaz = deg2rad(sim.headingDeg + sim.cmd.travelAzimuthDeg);
+    var gaz = deg2rad(RSN.headingDeg + sim.cmd.travelAzimuthDeg);
     ctx.strokeStyle = "rgba(159, 232, 112, 0.35)"; ctx.lineWidth = 1;
     ctx.setLineDash([5, 5]);
-    ctx.beginPath(); ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.sin(gaz) * 120, cy - Math.cos(gaz) * 120); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(kx, ky);
+    ctx.lineTo(kx + Math.sin(gaz) * 120, ky - Math.cos(gaz) * 120); ctx.stroke();
     ctx.setLineDash([]);
   }
 
@@ -870,15 +1108,15 @@ function drawSky(nowMs) {
     ctx.beginPath();
     for (var ti = 0; ti < pathTrail.length; ti++) {
       var tp = pathTrail[ti];
-      var tx = cx + (tp.e - sim.posE) * pxPerM, ty = cy - (tp.n - sim.posN) * pxPerM;
+      var tx = cx + (tp.e - vcE) * pxPerM, ty = cy - (tp.n - vcN) * pxPerM;
       if (ti === 0) ctx.moveTo(tx, ty); else ctx.lineTo(tx, ty);
     }
-    ctx.lineTo(cx, cy);
+    ctx.lineTo(kx, ky);
     ctx.stroke();
   }
 
   /* show layer: pattern trail + echo companions (renderer-drawn) */
-  if (show.on) drawShowLayer(cx, cy, pxPerM, headingRad);
+  if (show.on) drawShowLayer(cx, cy, kx, ky, vcE, vcN, pxPerM, headingRad + lean);
 
   /* panel: the triangle skin */
   ctx.beginPath();
@@ -897,20 +1135,20 @@ function drawSky(nowMs) {
   centerSpin += 0.11;
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#cfe6cf";
-  ctx.beginPath(); ctx.arc(cx, cy, 21, centerSpin, centerSpin + 4.2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(kx, ky, 21 * gfO, centerSpin, centerSpin + 4.2); ctx.stroke();
   ctx.strokeStyle = "#7fae7f";
-  ctx.beginPath(); ctx.arc(cx, cy, 13, -centerSpin * 1.3, -centerSpin * 1.3 + 4.2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(kx, ky, 13 * gfO, -centerSpin * 1.3, -centerSpin * 1.3 + 4.2); ctx.stroke();
   ctx.fillStyle = "#eaffea"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
-  ctx.fillText("COAX", cx, cy + 38);
+  ctx.fillText("COAX", kx, ky + 38 * gfO);
 
   /* tip sockets */
   var tipPts = { "nose": nose, "aft_right": aR, "aft_left": aL };
   TIP_NAMES.forEach(function (n) {
-    var p = tipPts[n], tip = sim.node.tips[n], mach = sim.node.machines[n];
+    var p = tipPts[n], tip = RSN.tips[n], mach = sim.node.machines[n];
     var ring = mach.state === "LOCKED" ? "#69f06e" : (mach.state === "FAULT" ? "#ff7a6b" : "#ffb85c");
     /* thrust arrow: horizontal component along azimuth, length ~ sin(tilt) */
-    var azR = deg2rad(sim.headingDeg + tip.azimuth);
-    var len = Math.sin(deg2rad(tip.tilt)) * 56;
+    var azR = deg2rad(RSN.headingDeg + tip.azimuth);
+    var len = Math.sin(deg2rad(tip.tilt)) * 56 * gfO;
     if (Math.abs(len) > 3) {
       ctx.strokeStyle = "#ffcf87"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]);
@@ -919,20 +1157,40 @@ function drawSky(nowMs) {
     /* vertical component dot: green up (+Z), red down (-Z), sized by |cos tilt| */
     var cosT = Math.cos(deg2rad(tip.tilt));
     ctx.beginPath();
-    ctx.arc(p[0], p[1], 6 + Math.abs(cosT) * 8, 0, Math.PI * 2);
+    ctx.arc(p[0], p[1], Math.max(3, (6 + Math.abs(cosT) * 8) * gfO), 0, Math.PI * 2);
     ctx.fillStyle = cosT >= 0 ? "rgba(105,240,110,0.85)" : "rgba(255,122,107,0.85)";
     ctx.fill();
     /* socket ring: the lock state, drawn on the mount itself */
-    ctx.beginPath(); ctx.arc(p[0], p[1], 24, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(p[0], p[1], 24 * gfO, 0, Math.PI * 2);
     ctx.strokeStyle = ring; ctx.lineWidth = mach.state === "LOCKED" ? 2 : 3; ctx.stroke();
     ctx.fillStyle = "#eaffea"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
-    ctx.fillText(n.replace("_", " ").toUpperCase(), p[0], p[1] - 32);
+    ctx.fillText(n.replace("_", " ").toUpperCase(), p[0], p[1] - 32 * gfO);
     ctx.fillStyle = ring; ctx.font = "bold 11px monospace";
-    ctx.fillText(mach.state, p[0], p[1] + 40);
+    ctx.fillText(mach.state, p[0], p[1] + 40 * gfO);
     ctx.fillStyle = "#8fae8f"; ctx.font = "11px monospace";
     ctx.fillText("tilt " + Math.round(tip.tilt) + "° az " + Math.round(tip.azimuth) + "°",
-                 p[0], p[1] + 54);
+                 p[0], p[1] + 54 * gfO);
   });
+
+  /* the planted camera, drawn last so its seat is never under the craft */
+  if (cam.mode === "CHASE") {
+    ctx.beginPath(); ctx.arc(camSX, camSY, 10, 0, Math.PI * 2);
+    ctx.fillStyle = "#0a120a"; ctx.fill();
+    ctx.strokeStyle = "#cfe6cf"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(camSX, camSY, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#cfe6cf"; ctx.fill();
+    ctx.fillStyle = "#cfe6cf"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+    ctx.fillText("CAMERA", camSX, camSY - 16);
+    ctx.fillStyle = "#8fae8f"; ctx.font = "11px monospace";
+    ctx.fillText(camDistM().toFixed(0) + " m", camSX, camSY + 26);
+  }
+
+  /* depth haze: the far field falls off toward the edges — strongest
+     in CHASE, where the craft works out in real space */
+  var vg = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.34, cx, cy, Math.max(W, H) * 0.72);
+  vg.addColorStop(0, "rgba(4, 8, 4, 0)");
+  vg.addColorStop(1, cam.mode === "CHASE" ? "rgba(4, 8, 4, 0.42)" : "rgba(4, 8, 4, 0.20)");
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
 }
 
 /* ---------------------------------------------------------------------
@@ -961,7 +1219,7 @@ var R = { btns: {} };                    // cached readout refs (filled by build
   R.preset = el("rPreset"); R.alt = el("rAlt"); R.hdg = el("rHdg");
   R.spd = el("rSpd"); R.az = el("rAz"); R.climb = el("rClimb");
   R.yaw = el("rYaw"); R.scale = el("rScale"); R.lock = el("rLock");
-  R.netZ = el("rNetZ"); R.sentence = el("sentenceText");
+  R.netZ = el("rNetZ"); R.sentence = el("sentenceText"); R.cam = el("rCam");
   R.pattern = el("patternName"); R.lamp = el("beatLamp");
   R.tips = TIP_NAMES.map(function (n) {
     return { st: el("ts_" + n), nums: el("tn_" + n) };
@@ -1003,6 +1261,7 @@ function updateReadouts() {
   else if (node.allLocked()) { setText(R.lock, "ALL LOCKED"); setClass(R.lock, "v"); }
   else { setText(R.lock, "RE-LOCKING — THRUST CAPPED"); setClass(R.lock, "v warn"); }
   setText(R.sentence, sim.cmd.sentence);
+  setText(R.cam, cam.mode === "CHASE" ? "CHASE · " + camDistM().toFixed(0) + " m" : "FOLLOW");
 
   TIP_NAMES.forEach(function (n, i) {
     var mach = sim.node.machines[n], tip = sim.node.tips[n];
@@ -1065,8 +1324,26 @@ function updateReadouts() {
    Right pad: x -> sway, y -> surge (up is +).
    Knobs spring back to center on release, like a real transmitter.
    --------------------------------------------------------------------- */
+/* knob display easing (owner amendment, Dec 15, 2026): the sim reads
+   the stick value the instant the finger moves — control authority is
+   never eased — but the KNOB the eye tracks glides to it (and glides
+   home on release) instead of snapping */
+var knobAnims = [];
+function easeKnobs(dt) {
+  var k = 1 - Math.exp(-dt / 0.05);
+  for (var i = 0; i < knobAnims.length; i++) {
+    var a = knobAnims[i];
+    a.x += (a.tx - a.x) * k; a.y += (a.ty - a.y) * k;
+    if (Math.abs(a.tx - a.x) < 0.05) a.x = a.tx;
+    if (Math.abs(a.ty - a.y) < 0.05) a.y = a.ty;
+    a.knob.style.transform = "translate(" + a.x.toFixed(1) + "px, " + a.y.toFixed(1) +
+                             "px) translate(-50%, -50%)";
+  }
+}
 function wireStick(padId, knobId, xKey, yKey) {
   var pad = el(padId), knob = el(knobId);
+  var anim = { knob: knob, tx: 0, ty: 0, x: 0, y: 0 };
+  knobAnims.push(anim);
   var db = pad.querySelector(".db");
   function sizeDb() {
     var r = pad.clientWidth / 2;
@@ -1086,15 +1363,15 @@ function wireStick(padId, knobId, xKey, yKey) {
     dy = Math.max(-1, Math.min(1, dy));
     sim.sticks[xKey] = dx;
     sim.sticks[yKey] = -dy;              // screen y is down; stick up is +
-    /* knob rides a compositor transform — no layout writes on the drag path */
-    knob.style.transform = "translate(" + (dx * r).toFixed(1) + "px, " + (dy * r).toFixed(1) +
-                           "px) translate(-50%, -50%)";
+    /* the knob's drawn position eases toward the stick (easeKnobs);
+       only the target is written on the drag path — no layout writes */
+    anim.tx = dx * r; anim.ty = dy * r;
   }
   function release() {
     activeId = null;
     sim.sticks[xKey] = 0.0;
     sim.sticks[yKey] = 0.0;
-    knob.style.transform = "";
+    anim.tx = 0; anim.ty = 0;            // the knob glides home
   }
   pad.addEventListener("pointerdown", function (ev) {
     if (show.on) stopShow();             // a hand on a stick stops the show
@@ -1128,7 +1405,23 @@ function frame(ts) {
   if (lastTs === null) lastTs = ts;
   var dt = Math.min(0.05, (ts - lastTs) / 1000.0);
   lastTs = ts;
-  if (dt > 0) { stepSim(dt); stepView(dt); }
+  if (dt > 0) {
+    /* fixed-step sim (1/120 s) from an accumulator + an interpolated
+       render state: continuous motion at any refresh rate. The bench
+       drives stepSim itself and never sees this layer. */
+    if (!prevSnap) prevSnap = snapshotSim();
+    simAcc += dt;
+    var guard = 0;
+    while (simAcc >= SIM_STEP && guard < 12) {
+      prevSnap = snapshotSim();
+      stepSim(SIM_STEP); stepView(SIM_STEP);
+      simAcc -= SIM_STEP; guard++;
+    }
+    if (guard >= 12) simAcc = 0;
+    RS = lerpSnap(prevSnap, snapshotSim(), Math.max(0, Math.min(1, simAcc / SIM_STEP)));
+    windT += dt;
+    easeKnobs(dt);
+  }
   drawSky(ts);
   /* readouts at 10 Hz, change-gated — the canvas flies at full rate */
   if (ts - lastReadoutMs >= 100) { updateReadouts(); lastReadoutMs = ts; }
@@ -1282,6 +1575,12 @@ el("trailBtn").addEventListener("click", function () {
   pathTrail = [];
   show.trail = [];
 });
+/* CAMERA seat — FOLLOW rides along (the original view); CHASE plants a
+   third-person camera in the world where the pilot stands (chase camera
+   amendment). A simulator surface control, not a craft control. */
+el("camBtn").addEventListener("click", function () {
+  setCamMode(cam.mode === "CHASE" ? "FOLLOW" : "CHASE");
+});
 
 /* --- the generative layer: patterns written as stick sentences ------- */
 var SHOW_PATTERNS = ["ORBIT", "PULSE", "ZIGZAG", "DIAMOND", "WAVE", "SPIRAL"];
@@ -1341,7 +1640,7 @@ function genShowSticks() {
 }
 
 /* --- show rendering: the pattern trail + echo companions ------------- */
-function drawShowLayer(cx, cy, pxPerM, headingRad) {
+function drawShowLayer(cx, cy, kx, ky, vcE, vcN, pxPerM, headingRad) {
   var i;
   if (show.trail.length > 1) {
     ctx.lineWidth = 2;
@@ -1349,8 +1648,8 @@ function drawShowLayer(cx, cy, pxPerM, headingRad) {
       var p0 = show.trail[i - 1], p1 = show.trail[i];
       ctx.strokeStyle = "rgba(255, 157, 46, " + (i / show.trail.length * 0.55).toFixed(3) + ")";
       ctx.beginPath();
-      ctx.moveTo(cx + (p0.e - sim.posE) * pxPerM, cy - (p0.n - sim.posN) * pxPerM);
-      ctx.lineTo(cx + (p1.e - sim.posE) * pxPerM, cy - (p1.n - sim.posN) * pxPerM);
+      ctx.moveTo(cx + (p0.e - vcE) * pxPerM, cy - (p0.n - vcN) * pxPerM);
+      ctx.lineTo(cx + (p1.e - vcE) * pxPerM, cy - (p1.n - vcN) * pxPerM);
       ctx.stroke();
     }
   }
@@ -1360,8 +1659,8 @@ function drawShowLayer(cx, cy, pxPerM, headingRad) {
   var dirn = DJ.spin >= 0.5 ? 1 : -1;
   for (i = 0; i < 6; i++) {
     var ang = deg2rad(i * 60 + bf * 12 * dirn * (0.4 + DJ.spin));
-    var ex = cx + Math.sin(ang) * ringM * pxPerM;
-    var ey = cy - Math.cos(ang) * ringM * pxPerM;
+    var ex = kx + Math.sin(ang) * ringM * pxPerM;
+    var ey = ky - Math.cos(ang) * ringM * pxPerM;
     var eh = headingRad + deg2rad(i * 60);
     var s = 15, c = Math.cos(eh), sn = Math.sin(eh);
     var pts = [[0, -s], [s * 0.8, s * 0.7], [-s * 0.8, s * 0.7]];
@@ -1379,6 +1678,21 @@ function drawShowLayer(cx, cy, pxPerM, headingRad) {
 }
 
 if (location.search.indexOf("show=1") !== -1) startShow();
+if (location.search.indexOf("cam=chase") !== -1) setCamMode("CHASE");
+
+/* Bench hook: ?chasefly=<seconds> — engage CHASE, hold a full push for
+   the given seconds in fixed 0.02 s steps (the view stepped too), then
+   settle parked out — how the chase stills in the record are captured. */
+(function chaseFly() {
+  var m = /[?&]chasefly=([0-9.]+)/.exec(location.search);
+  if (!m) return;
+  setCamMode("CHASE");
+  var n = Math.round(parseFloat(m[1]) / 0.02);
+  sim.sticks = { thr: 0, yaw: 0, pitch: 1.0, roll: 0 };
+  for (var i = 0; i < n; i++) { stepSim(0.02); stepView(0.02); }
+  sim.sticks = { thr: 0, yaw: 0, pitch: 0, roll: 0 };
+  for (var j = 0; j < 150; j++) { stepSim(0.02); stepView(0.02); }
+})();
 
 /* Bench hook: ?ff=<seconds> fast-forwards the sim in fixed 0.02 s steps
    before the first frame — how the stills in RECORD.md were captured. */
@@ -1525,6 +1839,28 @@ if (location.search.indexOf("test=1") !== -1) {
              " · back: distance from home=" + homeDist.toFixed(1) +
              " m · trail points total=" + pathTrail.length +
              " · view target at excursion=" + targetOut.toFixed(1) + " px/m (full-in is 26)");
+    rep.push("PHASE I — CHASE CAMERA: plant the camera, fly out and away from it");
+    pathTrail = []; trailStepM = 0.35;
+    sim.posE = 0.0; sim.posN = 0.0; sim.velE = 0.0; sim.velN = 0.0;   // clean stage, as Phase H
+    setSticks(0, 0, 0, 0); run(1.0);
+    var glyphFollow = craftDrawScale(430);
+    setCamMode("CHASE");
+    setSticks(0, 0, 1.00, 0);
+    for (var ci = 0; ci < 400; ci++) { stepSim(DT); stepView(DT); }   // 8 s out at full push
+    var distOut = camDistM();
+    var chaseTarget = computeChaseTarget();
+    var glyphChase = craftDrawScale(430);
+    setSticks(0, 0, 0, 0);
+    for (var cj = 0; cj < 100; cj++) { stepSim(DT); stepView(DT); }   // settle, parked out
+    rep.push("  camera planted at (" + cam.e.toFixed(1) + ", " + cam.n.toFixed(1) +
+             ") · craft distance from camera=" + distOut.toFixed(1) + " m" +
+             " · view target=" + chaseTarget.pxPerM.toFixed(1) + " px/m (full-in is 26)" +
+             " · glyph scale follow=" + glyphFollow.toFixed(0) + " -> chase=" + glyphChase.toFixed(0) +
+             " px/m · shrinks with distance: " + (glyphChase < glyphFollow) +
+             " · faulted=" + sim.node.faulted);
+    setCamMode("FOLLOW");
+    rep.push("  back to FOLLOW: mode=" + cam.mode + " · glyph scale=" +
+             craftDrawScale(430).toFixed(0) + " px/m · speed=" + speedMps().toFixed(2));
     rep.push("TEST DONE");
     var pre = el("testReport");
     pre.style.display = "block";
