@@ -19,17 +19,17 @@
   #banner {
     background: #2a1503; border-bottom: 2px solid #ff9d2e;
     color: #ffb85c; text-align: center;
-    padding: 8px 10px 7px 10px; flex: 0 0 auto;
+    padding: 4px 8px 3px 8px; flex: 0 0 auto;
   }
   #banner .big {
-    font-size: 17px; font-weight: bold; letter-spacing: 2px; color: #ffcf87;
+    font-size: 13.5px; font-weight: bold; letter-spacing: 1.5px; color: #ffcf87;
   }
-  #banner .small { font-size: 11.5px; letter-spacing: 0.5px; margin-top: 2px; }
+  #banner .small { font-size: 10px; letter-spacing: 0.5px; margin-top: 1px; }
 
   /* ---- main stage ---- */
   #stage {
     flex: 1 1 auto; display: flex; flex-direction: row;
-    gap: 10px; padding: 10px; min-height: 0;
+    gap: 6px; padding: 6px; min-height: 0;
   }
   #skyWrap {
     flex: 1 1 auto; position: relative; min-width: 0; overflow: hidden;
@@ -39,54 +39,57 @@
   #sentenceBar {
     position: absolute; left: 0; right: 0; bottom: 0;
     background: rgba(4, 10, 4, 0.88); border-top: 1px solid #274d27;
-    color: #9fe870; font-size: 12.5px; padding: 6px 10px;
+    color: #9fe870; font-size: 11.5px; padding: 4px 8px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #sentenceBar b { color: #e8ffe0; }
 
-  /* ---- readout panel ---- */
+  /* ---- readout panel — SQUASHED (owner fix, Dec 15, 2026): the
+     metrics are flight data and stay, but they ride as a compact
+     strip now, not a wall — tighter type, tighter rows, narrower
+     panel, so the sky owns the screen while flying ---- */
   #panel {
-    flex: 0 0 300px; display: flex; flex-direction: column; gap: 10px;
+    flex: 0 0 216px; display: flex; flex-direction: column; gap: 6px;
     overflow-y: auto; min-height: 0; scrollbar-gutter: stable;
   }
   .box {
-    border: 1px solid #274d27; background: #0a120a; padding: 8px 10px;
+    border: 1px solid #274d27; background: #0a120a; padding: 5px 7px;
     min-width: 0;
   }
   .box h2 {
-    font-size: 11px; letter-spacing: 2px; color: #7fae7f;
-    border-bottom: 1px solid #1d331d; padding-bottom: 4px; margin-bottom: 6px;
+    font-size: 9.5px; letter-spacing: 1.5px; color: #7fae7f;
+    border-bottom: 1px solid #1d331d; padding-bottom: 2px; margin-bottom: 3px;
   }
   .row {
     display: flex; justify-content: space-between; align-items: baseline;
-    font-size: 13px; padding: 1.5px 0;
+    font-size: 11px; padding: 0.5px 0;
   }
   .row .k { color: #8fae8f; }
   .row .v { color: #eaffea; font-weight: bold; }
   .row .v.warn { color: #ffb85c; }
   .row .v.bad { color: #ff7a6b; }
-  .tipRow { border-bottom: 1px dashed #1d331d; padding: 3px 0; }
+  .tipRow { border-bottom: 1px dashed #1d331d; padding: 1.5px 0; }
   .tipRow:last-child { border-bottom: none; }
-  .tipName { font-size: 12.5px; color: #eaffea; font-weight: bold; letter-spacing: 1px; }
-  .tipState { float: right; font-size: 12px; font-weight: bold; }
+  .tipName { font-size: 10.5px; color: #eaffea; font-weight: bold; letter-spacing: 1px; }
+  .tipState { float: right; font-size: 10.5px; font-weight: bold; }
   .stLOCKED { color: #69f06e; }
   .stMID { color: #ffb85c; }
   .stFAULT { color: #ff7a6b; }
-  .tipNums { font-size: 11.5px; color: #8fae8f; margin-top: 1px; }
+  .tipNums { font-size: 9.5px; color: #8fae8f; margin-top: 1px; }
   .barOuter {
-    height: 7px; background: #12240f; border: 1px solid #274d27; margin: 2px 0 5px 0;
+    height: 5px; background: #12240f; border: 1px solid #274d27; margin: 1px 0 3px 0;
   }
   .barInner {
     height: 100%; background: #69f06e; width: 100%;
     transform: scaleX(0); transform-origin: left center;
   }
-  .barLabel { display: flex; justify-content: space-between; font-size: 11px; color: #8fae8f; }
+  .barLabel { display: flex; justify-content: space-between; font-size: 9.5px; color: #8fae8f; }
   .barLabel .bv { color: #eaffea; }
 
   /* ---- control deck (seats + DJ; the sticks live in the sky field) ---- */
   #deck {
     flex: 0 0 auto; display: flex; flex-direction: row; align-items: stretch;
-    flex-wrap: wrap; gap: 10px; padding: 0 10px 10px 10px; max-width: 100%;
+    flex-wrap: wrap; gap: 6px; padding: 0 6px 6px 6px; max-width: 100%;
   }
   /* sticks docked low in the sky field's bottom corners, translucent over
      the field — the craft and its vector turn stay clear above/between them */
@@ -149,17 +152,17 @@
 
   #presetBox {
     flex: 1 1 auto; border: 1px solid #274d27; background: #0a120a;
-    padding: 8px 10px; display: flex; flex-direction: column;
+    padding: 5px 7px; display: flex; flex-direction: column;
   }
   #presetBox h2 {
-    font-size: 11px; letter-spacing: 2px; color: #7fae7f;
-    border-bottom: 1px solid #1d331d; padding-bottom: 4px; margin-bottom: 8px;
+    font-size: 9.5px; letter-spacing: 1.5px; color: #7fae7f;
+    border-bottom: 1px solid #1d331d; padding-bottom: 2px; margin-bottom: 5px;
   }
-  #presetGrid { display: flex; flex-wrap: wrap; gap: 7px; }
+  #presetGrid { display: flex; flex-wrap: wrap; gap: 5px; }
   .presetBtn {
-    font-family: inherit; font-size: 12.5px; letter-spacing: 1px;
+    font-family: inherit; font-size: 11px; letter-spacing: 1px;
     background: #10240f; color: #cfe6cf; border: 1px solid #3d6b3d;
-    padding: 9px 12px; cursor: pointer; border-radius: 4px;
+    padding: 6px 8px; cursor: pointer; border-radius: 4px;
   }
   .presetBtn:active { background: #1d3d1a; }
   .presetBtn.active {
@@ -167,30 +170,30 @@
     box-shadow: 0 0 8px rgba(105, 240, 110, 0.35);
   }
   .presetBtn.pending { border-color: #ffb85c; color: #ffb85c; }
-  #lockLine { margin-top: auto; padding-top: 8px; font-size: 12px; color: #8fae8f; }
+  #lockLine { margin-top: auto; padding-top: 5px; font-size: 10.5px; color: #8fae8f; }
   #lockLine b { color: #eaffea; }
 
   /* ---- show mode / DJ seat ---- */
   #showRow {
-    margin-top: 9px; border-top: 1px solid #1d331d; padding-top: 8px;
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-top: 5px; border-top: 1px solid #1d331d; padding-top: 5px;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   }
   #showBtn {
-    font-family: inherit; font-size: 12.5px; letter-spacing: 1px;
+    font-family: inherit; font-size: 11px; letter-spacing: 1px;
     background: #2a1503; color: #ffb85c; border: 1px solid #ff9d2e;
-    padding: 9px 14px; cursor: pointer; border-radius: 4px;
+    padding: 6px 9px; cursor: pointer; border-radius: 4px;
   }
   #showBtn.on { background: #4d2a05; color: #ffcf87; box-shadow: 0 0 10px rgba(255, 157, 46, 0.4); }
   #trailBtn {
-    font-family: inherit; font-size: 12.5px; letter-spacing: 1px;
+    font-family: inherit; font-size: 11px; letter-spacing: 1px;
     background: #10240f; color: #cfe6cf; border: 1px solid #3d6b3d;
-    padding: 9px 14px; cursor: pointer; border-radius: 4px;
+    padding: 6px 9px; cursor: pointer; border-radius: 4px;
   }
   #trailBtn:active { background: #1d3d1a; }
   #camBtn {
-    font-family: inherit; font-size: 12.5px; letter-spacing: 1px;
+    font-family: inherit; font-size: 11px; letter-spacing: 1px;
     background: #10240f; color: #cfe6cf; border: 1px solid #3d6b3d;
-    padding: 9px 14px; cursor: pointer; border-radius: 4px;
+    padding: 6px 9px; cursor: pointer; border-radius: 4px;
   }
   #camBtn:active { background: #1d3d1a; }
   #camBtn.chase { background: #1e4d1e; color: #eaffea; border-color: #69f06e;
@@ -199,22 +202,22 @@
     width: 14px; height: 14px; border-radius: 50%;
     background: #3a2408; border: 1px solid #ff9d2e;
   }
-  #patternName { font-size: 12px; color: #ffcf87; letter-spacing: 1px; }
+  #patternName { font-size: 10.5px; color: #ffcf87; letter-spacing: 1px; }
   #djBox {
     flex: 1 1 auto; border: 1px solid #274d27; background: #0a120a;
-    padding: 8px 10px; min-width: 210px;
+    padding: 5px 7px; min-width: 210px;
   }
   #djBox h2 {
-    font-size: 11px; letter-spacing: 2px; color: #7fae7f;
-    border-bottom: 1px solid #1d331d; padding-bottom: 4px; margin-bottom: 6px;
+    font-size: 9.5px; letter-spacing: 1.5px; color: #7fae7f;
+    border-bottom: 1px solid #1d331d; padding-bottom: 2px; margin-bottom: 3px;
   }
-  .djRow { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
-  .djRow label { flex: 0 0 58px; font-size: 11px; letter-spacing: 1px; color: #8fae8f; }
-  .djRow .djVal { flex: 0 0 30px; font-size: 11px; color: #eaffea; text-align: right; }
+  .djRow { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
+  .djRow label { flex: 0 0 48px; font-size: 9.5px; letter-spacing: 1px; color: #8fae8f; }
+  .djRow .djVal { flex: 0 0 30px; font-size: 9.5px; color: #eaffea; text-align: right; }
   .djRow input[type="range"] {
-    flex: 1 1 auto; accent-color: #69f06e; height: 22px; background: transparent;
+    flex: 1 1 auto; accent-color: #69f06e; height: 16px; background: transparent;
   }
-  #djNote { font-size: 10.5px; color: #5f7f5f; margin-top: 5px; line-height: 1.5; }
+  #djNote { font-size: 9.5px; color: #5f7f5f; margin-top: 3px; line-height: 1.35; }
 
   #testReport {
     display: none; white-space: pre-wrap; font-size: 11px; color: #9fe870;
@@ -225,7 +228,7 @@
   @media (max-width: 760px) {
     body { height: auto; min-height: 100vh; overflow-y: auto; overflow-x: hidden; }
     #stage { flex-direction: column; padding: 8px; gap: 8px; width: 100%; max-width: 100vw; }
-    #skyWrap { flex: 1 1 auto; min-height: 360px; width: 100%; }
+    #skyWrap { flex: 1 1 auto; min-height: 400px; width: 100%; }
     .stickDock { bottom: 40px; }
     .stickDock.left { left: 6px; }
     .stickDock.right { right: 6px; }
@@ -235,8 +238,8 @@
     .stickAxes { display: none; }
     #panel { flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; overflow-y: visible;
              width: 100%; min-width: 0; }
-    .row { font-size: 12px; }
-    #panel .box { flex: 1 1 150px; max-width: 100%; }
+    .row { font-size: 10.5px; }
+    #panel .box { flex: 1 1 104px; max-width: 100%; }
     #deck { flex-direction: column; flex-wrap: nowrap; padding: 0 8px 8px 8px; gap: 8px; width: 100%; }
     #presetBox { flex: 1 1 auto; min-width: 0; }
     #djBox { flex: 1 1 auto; min-width: 0; }
@@ -249,6 +252,45 @@
     .stickLabel { font-size: 9px; }
     .manBtn { min-width: 98px; font-size: 10px; }
     #sentenceBar { font-size: 11.5px; }
+  }
+
+  /* ---- XOA — the landscape flight layout (owner's word, Dec 15, 2026):
+     turn the device sideways and the face becomes a controller: sticks
+     in the bottom corners, the maneuver seats split across the top
+     corners (CLIMB + DIVE left, GLIDE + FULL POWER right), the
+     squished metrics ride as one slim column on the right, and the
+     middle of the sky stays clear to fly in. The configuration / DJ
+     deck is a portrait seat — it steps off the flight screen in
+     landscape and returns when the device turns back. Nothing is
+     removed; this is presentation only. ---- */
+  @media (orientation: landscape) and (max-height: 520px) {
+    body { height: 100vh; overflow: hidden; }
+    #banner { padding: 2px 8px; }
+    #banner .big { font-size: 12px; }
+    #banner .small { display: none; }
+    #stage { flex-direction: row; padding: 5px; gap: 5px; }
+    #skyWrap { min-height: 0; }
+    #panel {
+      flex: 0 0 178px; flex-direction: column; flex-wrap: nowrap;
+      overflow-y: auto; width: auto; min-width: 0; gap: 5px;
+    }
+    #panel .box { flex: 0 0 auto; width: 100%; max-width: none; }
+    #panel .row { font-size: 10px; }
+    #deck { display: none; }
+    .stickDock { bottom: 32px; }
+    .stickDock.left { left: 8px; }
+    .stickDock.right { right: 8px; }
+    .stickPad { width: 92px; height: 92px; }
+    .knob { width: 36px; height: 36px; }
+    .stickLabel { font-size: 8.5px; }
+    .stickAxes { display: none; }
+    #maneuverDock {
+      top: 6px; bottom: auto; left: 8px; right: 56px; transform: none;
+      flex-direction: row; justify-content: flex-start; gap: 6px;
+    }
+    .manBtn { min-width: 0; font-size: 10px; padding: 5px 8px; }
+    #mb_DIVE { margin-right: auto; }
+    #sentenceBar { font-size: 10.5px; padding: 3px 8px; }
   }
 </style>
 </head>
@@ -756,6 +798,12 @@ function computeTargetPxPerM() {
     var d = Math.hypot(pathTrail[i].e - sim.posE, pathTrail[i].n - sim.posN);
     if (d > maxR) maxR = d;
   }
+  /* speed lookahead (owner fix, Dec 15, 2026): the frame must also hold
+     where the craft is ABOUT to be — two seconds of travel at the
+     current speed — so the pull-back starts with the speed, not after
+     the craft has already crossed the field */
+  var look = Math.hypot(sim.velE, sim.velN) * 2.0;
+  if (look > maxR) maxR = look;
   if (maxR < 6.0) return VIEW_PX_MAX;
   var fit = 0.44 * Math.min(canvas.width, canvas.height) / maxR;
   return Math.max(VIEW_PX_MIN, Math.min(VIEW_PX_MAX, fit));
@@ -822,13 +870,31 @@ function stepView(dt) {
   if (cam.mode === "CHASE") {
     var t = computeChaseTarget();
     view.pxPerM += (t.pxPerM - view.pxPerM) * (1.0 - Math.exp(-dt / 0.9));
-    var k = 1.0 - Math.exp(-dt / 0.6);
+    var k = 1.0 - Math.exp(-dt / 0.4);
     viewC.e += (t.ce - viewC.e) * k;
     viewC.n += (t.cn - viewC.n) * k;
   } else {
     var target = computeTargetPxPerM();
     view.pxPerM += (target - view.pxPerM) * (1.0 - Math.exp(-dt / 0.9));
-    viewC.e = sim.posE; viewC.n = sim.posN;
+    /* TRACKING CENTRE (owner fix, Dec 15, 2026): FOLLOW no longer
+       hard-snaps the frame centre onto the craft — that was the glued
+       perspective he called out. The centre eases after the craft
+       with a velocity lead (0.45 s of travel, capped at 10 m), so the
+       triangle flies ACROSS a frame that pulls back with range and
+       speed, and eases home when it comes home. A far jump (a bench
+       step, a re-seat) cuts straight to the craft. drawSky's in-frame
+       clamp guarantees the craft regardless of the ease. */
+    var leadE = sim.velE * 0.45, leadN = sim.velN * 0.45;
+    var leadLen = Math.hypot(leadE, leadN);
+    if (leadLen > 10.0) { leadE *= 10.0 / leadLen; leadN *= 10.0 / leadLen; }
+    var tgtE = sim.posE + leadE, tgtN = sim.posN + leadN;
+    if (Math.hypot(tgtE - viewC.e, tgtN - viewC.n) > 25.0) {
+      viewC.e = tgtE; viewC.n = tgtN;
+    } else {
+      var kf = 1.0 - Math.exp(-dt / 0.35);
+      viewC.e += (tgtE - viewC.e) * kf;
+      viewC.n += (tgtN - viewC.n) * kf;
+    }
   }
 }
 /* The craft glyph's drawing scale: full size riding along (FOLLOW);
@@ -1259,10 +1325,28 @@ function drawSky(nowMs) {
      frame loop has not run yet — the bench hooks draw that way) */
   var RSN = RS || snapshotSim();
 
-  /* the frame centre in world coords: the craft itself in FOLLOW, the
-     eased camera↔craft midpoint in CHASE */
-  var vcE = (cam.mode === "CHASE") ? viewC.e : RSN.posE;
-  var vcN = (cam.mode === "CHASE") ? viewC.n : RSN.posN;
+  /* the frame centre in world coords: the eased tracking centre in
+     FOLLOW (it eases after the craft with a velocity lead — stepView),
+     the eased camera↔craft midpoint in CHASE */
+  var vcE = viewC.e;
+  var vcN = viewC.n;
+  /* IN-FRAME GUARANTEE (owner fix, Dec 15, 2026): whatever the easing
+     is doing, the drawn centre is pulled the minimum amount that
+     keeps the craft inside the middle box of the field — the triangle
+     can crowd its edge but can never leave the screen, at any speed,
+     in either camera mode, at either aspect. Rendering only. */
+  (function () {
+    var ppm = view.pxPerM;
+    if (!(ppm > 0)) return;
+    var ccx = W / 2, ccy = (W < 560 ? H * 0.46 : H / 2);
+    var kx0 = ccx + (RSN.posE - vcE) * ppm;
+    var ky0 = ccy - (RSN.posN - vcN) * ppm;
+    var bx = 0.32 * W, by = 0.32 * H;
+    if (kx0 < ccx - bx) vcE -= (ccx - bx - kx0) / ppm;
+    if (kx0 > ccx + bx) vcE += (kx0 - (ccx + bx)) / ppm;
+    if (ky0 < ccy - by) vcN += (ccy - by - ky0) / ppm;
+    if (ky0 > ccy + by) vcN -= (ky0 - (ccy + by)) / ppm;
+  })();
 
   /* ground grid: one line every 10 m, scrolling with the camera */
   var pxPerM = view.pxPerM;
@@ -1347,8 +1431,9 @@ function drawSky(nowMs) {
   var leanTgt = Math.max(-0.30, Math.min(0.30, aRight * 0.011));
   drawSky._lean += (leanTgt - drawSky._lean) * (1 - Math.exp(-fdt / 0.18));
   var lean = drawSky._lean;
-  /* the craft's screen point: the frame centre in FOLLOW (kx = cx,
-     ky = cy, exactly as before); out in the field in CHASE */
+  /* the craft's screen point: near the frame centre in FOLLOW (the
+     tracking centre eases after it, clamped in-frame above); out in
+     the field in CHASE */
   var kx = cx + (RSN.posE - vcE) * pxPerM, ky = cy - (RSN.posN - vcN) * pxPerM;
   /* px per metre on the craft drawing. On narrow fields the craft scales
      down (and rides a touch high, see cy above) so the Neo Knuckle
@@ -1360,6 +1445,19 @@ function drawSky(nowMs) {
     Math.max(190, Math.min(300, W * (W <= 400 ? 0.55 : 0.60))) / 430.0;
   var followScale = craftScale;
   craftScale = craftDrawScale(craftScale);
+  /* VIEW RIDE (owner fix, Dec 15, 2026): in FOLLOW the glyph now rides
+     the view scale down as the frame pulls back. Before this, the
+     world zoomed out but the glyph stayed at full drawing scale,
+     glued dead centre — the zoom read as nothing and the craft could
+     not be seen to fly. Floored at 0.22 so the triangle stays a
+     trackable mark at full excursion. (CHASE already rides the view
+     down inside craftDrawScale.) */
+  if (cam.mode !== "CHASE") {
+    var ride = view.pxPerM / VIEW_PX_MAX;
+    if (ride > 1.0) ride = 1.0;
+    if (ride < 0.22) ride = 0.22;
+    craftScale *= ride;
+  }
   /* glyph furniture factor: 1 whenever the glyph flies at its FOLLOW
      size; in CHASE the rings, hub and label offsets ride the shrink
      part-way down so the small craft stays one coherent glyph */
@@ -1461,8 +1559,10 @@ function drawSky(nowMs) {
   ctx.beginPath(); ctx.arc(kx, ky, 21 * gfO, centerSpin, centerSpin + 4.2); ctx.stroke();
   ctx.strokeStyle = "#7fae7f";
   ctx.beginPath(); ctx.arc(kx, ky, 13 * gfO, -centerSpin * 1.3, -centerSpin * 1.3 + 4.2); ctx.stroke();
-  ctx.fillStyle = "#eaffea"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
-  ctx.fillText("COAX", kx, ky + 38 * gfO);
+  if (gf >= 0.30) {
+    ctx.fillStyle = "#eaffea"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+    ctx.fillText("COAX", kx, ky + 38 * gfO);
+  }
 
   /* tip sockets */
   var tipPts = { "nose": nose, "aft_right": aR, "aft_left": aL };
@@ -1486,14 +1586,38 @@ function drawSky(nowMs) {
     /* socket ring: the lock state, drawn on the mount itself */
     ctx.beginPath(); ctx.arc(p[0], p[1], 24 * gfO, 0, Math.PI * 2);
     ctx.strokeStyle = ring; ctx.lineWidth = mach.state === "LOCKED" ? 2 : 3; ctx.stroke();
-    ctx.fillStyle = "#eaffea"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
-    ctx.fillText(n.replace("_", " ").toUpperCase(), p[0], p[1] - 32 * gfO);
-    ctx.fillStyle = ring; ctx.font = "bold 11px monospace";
-    ctx.fillText(mach.state, p[0], p[1] + 40 * gfO);
-    ctx.fillStyle = "#8fae8f"; ctx.font = "11px monospace";
-    ctx.fillText("tilt " + Math.round(tip.tilt) + "° az " + Math.round(tip.azimuth) + "°",
-                 p[0], p[1] + 54 * gfO);
+    /* captions ride the glyph down in three grades: full stacks when
+       the glyph is big; name + state spread outward when it is
+       mid-size; nothing per-tip when it is a distant mark (one
+       aggregate lock word is drawn under the glyph instead, below).
+       Three full text stacks on a 30 px glyph wad into each other
+       and read as nothing — the panel carries the full per-tip text
+       at every size (owner fix, Dec 15, 2026). */
+    if (gf >= 0.75) {
+      ctx.fillStyle = "#eaffea"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+      ctx.fillText(n.replace("_", " ").toUpperCase(), p[0], p[1] - 32 * gfO);
+      ctx.fillStyle = ring; ctx.font = "bold 11px monospace";
+      ctx.fillText(mach.state, p[0], p[1] + 40 * gfO);
+      ctx.fillStyle = "#8fae8f"; ctx.font = "11px monospace";
+      ctx.fillText("tilt " + Math.round(tip.tilt) + "° az " + Math.round(tip.azimuth) + "°",
+                   p[0], p[1] + 54 * gfO);
+    } else if (gf >= 0.30) {
+      ctx.font = "bold 9px monospace";
+      ctx.textAlign = n === "aft_left" ? "right" : (n === "aft_right" ? "left" : "center");
+      ctx.fillStyle = "#eaffea";
+      ctx.fillText(n.replace("_", " ").toUpperCase(), p[0], p[1] - 30 * gfO);
+      ctx.fillStyle = ring;
+      ctx.fillText(mach.state, p[0], p[1] + 38 * gfO);
+      ctx.textAlign = "center";
+    }
   });
+  /* distant-mark grade: one aggregate lock word under the glyph */
+  if (gf < 0.30) {
+    var aggWord = sim.node.faulted ? "FAULT" : (sim.node.allLocked() ? "ALL LOCKED" : "LOCKING");
+    ctx.fillStyle = sim.node.faulted ? "#ff7a6b" : (sim.node.allLocked() ? "#69f06e" : "#ffb85c");
+    ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+    ctx.fillText(aggWord, kx, ky + craftScale * CIRCUMRADIUS_M + 18);
+  }
 
   /* the planted camera, drawn last so its seat is never under the craft */
   if (cam.mode === "CHASE") {
