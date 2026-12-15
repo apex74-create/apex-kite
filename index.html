@@ -141,6 +141,11 @@
     background: #1e4d1e; color: #eaffea; border-color: #69f06e;
     box-shadow: 0 0 8px rgba(105, 240, 110, 0.35);
   }
+  .manBtn.power { border-color: #ff9d2e; color: #ffcf87; }
+  .manBtn.power.active {
+    background: #4d2a05; color: #ffe9c4; border-color: #ffb85c;
+    box-shadow: 0 0 8px rgba(255, 157, 46, 0.4);
+  }
 
   #presetBox {
     flex: 1 1 auto; border: 1px solid #274d27; background: #0a120a;
@@ -277,6 +282,7 @@
       <button class="manBtn" id="mb_CLIMB" title="On its end, up the column in a spiral — the travel axis does the lifting">STRAIGHT CLIMB</button>
       <button class="manBtn" id="mb_DIVE" title="Pitch held, straight down through the middle of the column — pulls out into the glide on its own">STRAIGHT DIVE</button>
       <button class="manBtn" id="mb_GLIDE" title="Power off, riding the panel — the flat triangle's own glide">GLIDE PATH</button>
+      <button class="manBtn power" id="mb_POWER" title="Throttle up — maximum thrust on the travel axis, the 11.5-to-1 punch">FULL POWER</button>
     </div>
     <div id="sentenceBar">SHAPED COMMAND: <b id="sentenceText">hold: calm hover, panel level, heading held</b></div>
   </div>
@@ -344,21 +350,27 @@
 
 /* ---------------------------------------------------------------------
    PORTED from kite_geometry.py (package code, Dec 14, 2026):
-   airframe constants, vertices, vertex azimuths, the seven named
-   configuration presets, and the ridge-regularised allocator.
+   vertices, vertex azimuths, the seven named configuration presets,
+   and the ridge-regularised allocator. The AIRFRAME constants (mass,
+   size, thrust maxima) were re-seated Dec 15, 2026 on the owner's
+   369 frame — 0.369 m corner to corner, 249 g all-up, thrust-to-
+   weight 11.5:1 (HANDLING-RUN-369.md, same folder). The presets, the
+   allocator and everything below the constants keep the package's
+   numbers.
    --------------------------------------------------------------------- */
-var MASS_KG = 0.9;                       // kite_geometry.py — assumed design value
+var MASS_KG = 0.249;                     // the 369 frame: 249 g all-up (owner-settled Dec 15, 2026)
 var GRAVITY = 9.81;
-var WEIGHT_N = MASS_KG * GRAVITY;        // 8.83 N
-var CIRCUMRADIUS_M = 0.30;
-var TIP_MAX_THRUST_N = 8.0;
-var CENTER_MAX_THRUST_N = 6.0;
+var WEIGHT_N = MASS_KG * GRAVITY;        // 2.44 N
+var CIRCUMRADIUS_M = 0.1845;             // 0.369 m corner to corner (owner-settled Dec 15, 2026)
+var TIP_MAX_THRUST_N = 6.24;
+var CENTER_MAX_THRUST_N = 4.68;
+var THRUST_TO_WEIGHT = 11.5;             // the 369's power step: the maxima sum 28.08 N vs 2.44 N of weight
 var RELOCK_THRUST_SCALE = 0.55;          // thrust cap while any tip is out of lock
 
 var VERTICES = {                          // body FRD metres, nose forward
-  "nose":      [ 0.300,  0.000],
-  "aft_right": [-0.150,  0.260],
-  "aft_left":  [-0.150, -0.260]
+  "nose":      [ 0.1845,  0.0000],
+  "aft_right": [-0.0923,  0.1598],
+  "aft_left":  [-0.0923, -0.1598]
 };
 var TIP_NAMES = ["nose", "aft_right", "aft_left"];
 
@@ -609,13 +621,14 @@ KiteNode.prototype.stepMachines = function (dt, forceDemandN) {
 
 /* ---------------------------------------------------------------------
    PORTED from stick_shaping.py: deadband + expo shaping, Mode-2 axes,
-   and the preset selection. Constants unchanged:
-   DEADBAND 0.06 · EXPO 0.35 · travel ceiling 8.0 m/s ·
-   climb ceiling 2.0 m/s · yaw ceiling 96 deg/s.
+   and the preset selection. Constants: DEADBAND 0.06 · EXPO 0.35 ·
+   climb ceiling 2.0 m/s · yaw ceiling 96 deg/s are the package's,
+   unchanged. The travel ceiling was re-seated Dec 15, 2026 at the
+   369 frame's speed class (edge-on terminal ~30 m/s, desk estimate).
    --------------------------------------------------------------------- */
 var DEADBAND = 0.06;
 var EXPO = 0.35;
-var MAX_TRAVEL_SPEED_MPS = 8.0;
+var MAX_TRAVEL_SPEED_MPS = 30.0;
 var MAX_CLIMB_MPS = 2.0;
 var MAX_YAW_DPS = 96.0;
 
@@ -689,7 +702,7 @@ var sim = {
   pendingPreset: null,                   // requested, waiting for the lock gate
   manualPreset: null,                    // seat-button request holding over shaping
   manualStickSig: null,                  // stick positions when the seat was pressed
-  maneuver: null,                        // latched maneuver seat: CLIMB / DIVE / GLIDE
+  maneuver: null,                        // latched maneuver seat: CLIMB / DIVE / GLIDE / POWER
   maneuverSig: null,                     // stick positions when the maneuver was pressed
   columnE: null, columnN: null,          // the column axis a climb stands up / a dive comes down
   glideFromDive: false,                  // the glide was a dive's pull-out, not a press
@@ -727,6 +740,13 @@ function recordTrail() {
     }
   }
 }
+
+/* the craft glyph's drawing scale: 430 px per metre seated the old
+   0.30 m frame. The 369's radius is 0.1845 m; the scale is re-based
+   by the radius ratio so the smaller airframe keeps the schematic's
+   proven screen size — the Neo Knuckle rings, state words and
+   captions stay legible. A drawing unit, not a model number. */
+var CRAFT_DRAW_PX_M = 430.0 * 0.30 / CIRCUMRADIUS_M;   // 699 px/m at the 369's radius
 
 var view = { pxPerM: 26 };               // eased view scale (rendering only)
 var VIEW_PX_MAX = 26, VIEW_PX_MIN = 3.5;
@@ -787,7 +807,7 @@ function computeChaseTarget() {
     /* reserve the craft glyph's own extent (nose reach + its labels)
        past the farthest framed point, so the craft and the camera
        marker never clip the field's edge at full excursion */
-    var glyphPx = Math.max(110, 430 * (avail / maxR) / VIEW_PX_MAX);
+    var glyphPx = Math.max(110, CRAFT_DRAW_PX_M * (avail / maxR) / VIEW_PX_MAX);
     var fit = Math.max(30, avail - (0.30 * glyphPx + 60)) / maxR;
     target = Math.max(VIEW_PX_MIN, Math.min(VIEW_PX_MAX, fit));
   }
@@ -832,7 +852,9 @@ function requestPreset(name) {
 
 /* ---------------------------------------------------------------------
    OWNER ORDER (Dec 15, 2026, 12:16 EST) — THREE MANEUVER SEATS beside
-   the sticks: STRAIGHT CLIMB, STRAIGHT DIVE, GLIDE PATH.
+   the sticks: STRAIGHT CLIMB, STRAIGHT DIVE, GLIDE PATH. A FOURTH —
+   FULL POWER — was added the same day (13:05 EST) when the frame
+   stepped up to the 369 and its 11.5:1 power.
 
    The doctrine, in the owner's words in substance: the Delta does not
    climb on hover allocation — turn it on its end and shoot straight
@@ -841,25 +863,27 @@ function requestPreset(name) {
    ceiling (MAX_CLIMB_MPS = 2.0 — see CLIMB-BENCH.md) does not govern
    these seats; the travel axis does.
 
-   STRAIGHT CLIMB — the thrust axis laid 45 deg off vertical, so the
-   travel ceiling (8.0 m/s) splits evenly between climbing and
-   driving the spiral: 8.0 x cos(45 deg) = 5.66 m/s of climb and
-   5.66 m/s tangential. The craft winds around the column axis — the
-   point on the field where the seat engaged — holding
-   SPIRAL_RADIUS_M = 8 m; the heading servos to the velocity line
-   under the model's own yaw ceiling (96 deg/s) and settles to the
-   orbital rate, 5.66 / 8 = 40.5 deg/s. One compensation, named: the
-   page's velocity ease (0.6 s) lags a rotating target vector and
-   would walk the orbit outward, so the target's radial component
-   carries a constant inward lead — SPIRAL_LEAD_MPS = rate^2 /
-   radius x ease = 2.40 m/s, the centripetal feed the ease needs —
-   and the flown circle is the seated circle (bench Phase J).
+   STRAIGHT CLIMB — the thrust axis laid 45 deg off vertical, and
+   the seat runs at the 369's SUSTAINED spiral rate: 7.7 m/s of
+   climb and 7.7 m/s tangential (10.9 m/s along the axis — the
+   handling run's 7.72 m/s sustained at ~14% throttle, so a fraction
+   of the 30 m/s ceiling, not the ceiling split). The craft winds
+   around the column axis — the point on the field where the seat
+   engaged — holding SPIRAL_RADIUS_M = 8 m; the heading servos to
+   the velocity line under the model's own yaw ceiling (96 deg/s)
+   and settles to the orbital rate, 7.7 / 8 = 55.1 deg/s. One
+   compensation, named: the page's velocity ease (0.6 s) lags a
+   rotating target vector and would walk the orbit outward, so the
+   target's radial component carries a constant inward lead —
+   SPIRAL_LEAD_MPS = rate^2 / radius x ease = 4.45 m/s at the
+   369's rate, the centripetal feed the ease needs — and the flown
+   circle is the seated circle (bench Phase J).
    Geometry: RISING_SLOW_SPIN,
    the tangential lean that IS the spiral seat, requested through the
    same lock gate as any configuration seat.
 
    STRAIGHT DIVE — the axis pointed straight down the column: descent
-   at the full travel ceiling, 8.0 m/s, the craft centring itself
+   at the full travel ceiling, 30.0 m/s, the craft centring itself
    over the column axis as it comes. DELTA geometry is LATCHED for
    the whole dive: where plain shaping snaps the geometry back to
    HOVER the moment the sticks centre (the level-plane snap-back that
@@ -872,11 +896,25 @@ function requestPreset(name) {
 
    GLIDE PATH — thrust to idle (the allocation is drawn at
    GLIDE_IDLE of the hover split), heading held, the panel riding at
-   GLIDE_SPEED_MPS and sinking at GLIDE_SINK_MPS: 6.0 / 1.8 = 3.3
-   to 1 — the desk estimate for the flat triangle on the real frame
-   (best glide ~3-4:1, sink ~2 m/s at the 24-inch scale, Dec 15),
-   seated in the model's own numbers. At the floor the speed bleeds
-   off in the ease and the seat releases itself: decked.
+   GLIDE_SPEED_MPS and sinking at GLIDE_SINK_MPS: 14.8 / 4.44 =
+   3.33 to 1 — the desk estimate for the flat triangle at the 369's
+   size (best glide ~14.8 m/s, sink ~4.4 m/s, Dec 15), seated in the
+   model's own numbers. At the floor the speed bleeds off in the
+   ease and the seat releases itself: decked.
+
+   FULL POWER — the punch-out seat (owner order, Dec 15, 2026,
+   13:05 EST: "go with throttle up"). Thrust to maximum — the
+   11.5:1 the 369 carries — along the craft's CURRENT travel axis:
+   the velocity target is the travel ceiling on the line the craft
+   is already travelling (its heading, from rest), and the ease
+   constant shortens to POWER_TAU_S, the time constant that renders
+   (11.5 - 1) x g of net acceleration. The seat requests NO
+   geometry: it holds the geometry it is seated in and puts the
+   thrust there, and the allocator is driven with the full-power
+   demand so the bars show the full-power split the allocator
+   actually delivers (bench Phase N: centers pinned at their
+   maxima, tips a hair under theirs under the equal-share prior).
+   Altitude is held — the punch runs on the travel axis, as ordered.
 
    Grammar, matched to the configuration seats: a press latches the
    maneuver; it holds until the pilot presses it again, presses
@@ -888,14 +926,25 @@ function requestPreset(name) {
    sentence bar says the geometry is seating.
    --------------------------------------------------------------------- */
 var SPIRAL_TILT_DEG = 45.0;
-var SPIRAL_RATE_MPS = MAX_TRAVEL_SPEED_MPS * Math.cos(deg2rad(SPIRAL_TILT_DEG)); // 5.66
+var SPIRAL_RATE_MPS = 7.7;                 // the 369's sustained spiral climb (handling run: 7.72 m/s);
+                                           // at the 45 deg seat the tangential drive equals the climb,
+                                           // so the seat runs at 10.9 m/s along its axis — sustained,
+                                           // a fraction of the 30 m/s ceiling, not the ceiling split
 var SPIRAL_RADIUS_M = 8.0;
-var SPIRAL_LEAD_MPS = SPIRAL_RATE_MPS * SPIRAL_RATE_MPS / SPIRAL_RADIUS_M * VEL_TAU_S; // 2.40
-var DIVE_RATE_MPS = MAX_TRAVEL_SPEED_MPS;          // 8.0 — the axis, pointed down
-var DIVE_PULL_OUT_M = 6.0;
-var GLIDE_SPEED_MPS = 6.0;
-var GLIDE_SINK_MPS = 1.8;                          // 6.0 / 1.8 = 3.3 to 1
+var SPIRAL_LEAD_MPS = SPIRAL_RATE_MPS * SPIRAL_RATE_MPS / SPIRAL_RADIUS_M * VEL_TAU_S; // 4.45 at the 369's rate
+var DIVE_RATE_MPS = MAX_TRAVEL_SPEED_MPS;          // 30.0 — the axis, pointed down, at the frame's terminal class
+var DIVE_PULL_OUT_M = 22.0;                        // scaled with the descent rate: the same ~0.75 s of floor
+                                                   // margin the 6.0 m seat held at 8 m/s
+var GLIDE_SPEED_MPS = 14.8;                        // the 369's best glide (desk estimate)
+var GLIDE_SINK_MPS = 4.44;                         // 14.8 / 4.44 = 3.33 to 1 — the shape's ratio at this size
 var GLIDE_IDLE = 0.08;
+var DIVE_CENTER_MPS = 15.0;                        // the dive's centring drive, scaled with the speed
+                                                   // class: half the descent rate, as the old 4.0 m/s
+                                                   // cap was half of the old 8.0
+var POWER_TAU_S = MAX_TRAVEL_SPEED_MPS / ((THRUST_TO_WEIGHT - 1.0) * GRAVITY);
+                                           // 0.29 s — the ease constant that renders the punch:
+                                           // (11.5 - 1) x g of net acceleration reaches the
+                                           // travel ceiling at this time constant
 
 /* A maneuver press — the seat-button grammar. Releasing the DIVE is
    a pull-out into the glide, never a drop back into shaping at
@@ -926,6 +975,13 @@ function pressManeuver(name) {
     if (sim.columnE === null) { sim.columnE = sim.posE; sim.columnN = sim.posN; }
     sim.manualPreset = "DELTA";
     requestPreset("DELTA");
+  } else if (name === "POWER") {
+    /* FULL POWER requests no geometry: it holds the geometry it is
+       seated in and puts the thrust there. The hold rides the same
+       seat grammar — manualPreset plus the stick signature — so a
+       stick move releases it like any other seat. */
+    sim.manualPreset = sim.activePreset;
+    sim.manualStickSig = [s.thr, s.yaw, s.pitch, s.roll];
   }
 }
 
@@ -939,6 +995,7 @@ function stepManeuver(dt) {
   var cmd = { travelAzimuthDeg: 0.0, travelSpeedMps: 0.0, climbMps: 0.0,
               yawRateDps: 0.0, preset: sim.activePreset, sentence: "" };
   var tgtE = null, tgtN = null;          // eased-velocity target, world m/s
+  var tau = VEL_TAU_S;                   // the ease this seat flies (FULL POWER shortens it)
 
   if (sim.maneuver === "CLIMB") {
     if (locked) {
@@ -971,7 +1028,7 @@ function stepManeuver(dt) {
     if (locked) {
       var de = sim.columnE - sim.posE, dn = sim.columnN - sim.posN;
       var dist = Math.hypot(de, dn);
-      var inw = Math.min(4.0, dist * 1.2);
+      var inw = Math.min(DIVE_CENTER_MPS, dist * 1.2);
       tgtE = dist > 0.05 ? de / dist * inw : 0.0;
       tgtN = dist > 0.05 ? dn / dist * inw : 0.0;
       cmd.climbMps = -DIVE_RATE_MPS;
@@ -1000,12 +1057,29 @@ function stepManeuver(dt) {
     } else {
       cmd.sentence = "GLIDE PATH — geometry seating; lock first, then vector";
     }
+  } else if (sim.maneuver === "POWER") {
+    if (locked) {
+      /* the punch runs on the line the craft is already travelling —
+         its velocity line, or its heading from rest — at the travel
+         ceiling, on the punch's own short ease */
+      var paz = speedMps() > 0.05 ? Math.atan2(sim.velE, sim.velN) : deg2rad(sim.headingDeg);
+      tgtE = Math.sin(paz) * MAX_TRAVEL_SPEED_MPS;
+      tgtN = Math.cos(paz) * MAX_TRAVEL_SPEED_MPS;
+      tau = POWER_TAU_S;
+      cmd.travelSpeedMps = MAX_TRAVEL_SPEED_MPS;
+      cmd.travelAzimuthDeg = pyMod(Math.atan2(tgtE, tgtN) * 180.0 / Math.PI - sim.headingDeg, 360.0);
+      cmd.sentence = "FULL POWER — throttle up: maximum thrust on the travel axis, " +
+                     THRUST_TO_WEIGHT.toFixed(1) + " to 1, punching for the " +
+                     MAX_TRAVEL_SPEED_MPS.toFixed(0) + " m/s ceiling";
+    } else {
+      cmd.sentence = "FULL POWER — geometry seating; lock first, then vector";
+    }
   }
 
   sim.headingDeg = pyMod(sim.headingDeg + cmd.yawRateDps * dt, 360.0);
   sim.altitudeM = Math.max(0.0, sim.altitudeM + cmd.climbMps * dt);
   if (tgtE !== null) {
-    var k = 1.0 - Math.exp(-dt / VEL_TAU_S);
+    var k = 1.0 - Math.exp(-dt / tau);
     sim.velE += (tgtE - sim.velE) * k;
     sim.velN += (tgtN - sim.velN) * k;
   }
@@ -1061,8 +1135,11 @@ function stepSim(dt) {
 
   /* hover-weight allocation in the CURRENT geometry, scaled by the gate;
      on the glide the thrust is at idle — the panel, not the motors,
-     carries the craft, and the bars say so */
-  var raw = allocate(node.tips, [0.0, 0.0, -WEIGHT_N]);
+     carries the craft, and the bars say so. On FULL POWER the allocator
+     is driven with the full-power demand (11.5 x the hover weight), so
+     the bars show the full-power split the allocator delivers. */
+  var allocN = (sim.maneuver === "POWER") ? WEIGHT_N * THRUST_TO_WEIGHT : WEIGHT_N;
+  var raw = allocate(node.tips, [0.0, 0.0, -allocN]);
   var idleF = (sim.maneuver === "GLIDE") ? GLIDE_IDLE : 1.0;
   sim.thrust = raw.map(function (v) { return v * node.thrustScale * idleF; });
   sim.netForce = achievedForce(node.tips, sim.thrust);
@@ -1278,8 +1355,9 @@ function drawSky(nowMs) {
      sockets at its tips never pass behind the corner stick docks at any
      heading — the lock cycle stays legible on a handset. In CHASE the
      scale rides the view down as the craft recedes (craftDrawScale). */
-  var craftScale = 430;
-  if (narrowField) craftScale = Math.max(190, Math.min(300, W * (W <= 400 ? 0.55 : 0.60)));
+  var craftScale = CRAFT_DRAW_PX_M;
+  if (narrowField) craftScale = CRAFT_DRAW_PX_M *
+    Math.max(190, Math.min(300, W * (W <= 400 ? 0.55 : 0.60))) / 430.0;
   var followScale = craftScale;
   craftScale = craftDrawScale(craftScale);
   /* glyph furniture factor: 1 whenever the glyph flies at its FOLLOW
@@ -1316,9 +1394,13 @@ function drawSky(nowMs) {
   /* velocity vector — the line the craft is actually travelling */
   var spd = Math.hypot(RSN.velE, RSN.velN);
   if (spd > 0.05) {
+    /* 16 px per m/s, length capped: at the 369's 30 m/s class the
+       uncapped vector would run 480 px and leave the field — the
+       direction stays true, the length stops at the cap */
+    var vScale = Math.min(16, 240 / spd);
     ctx.strokeStyle = "#9fe870"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(kx, ky);
-    ctx.lineTo(kx + RSN.velE * 16, ky - RSN.velN * 16); ctx.stroke();
+    ctx.lineTo(kx + RSN.velE * vScale, ky - RSN.velN * vScale); ctx.stroke();
   }
   /* speed streaks: at pace, the air slips past the glyph */
   if (spd > 3) {
@@ -1531,10 +1613,11 @@ function updateReadouts() {
                   (name === sim.pendingPreset ? " pending" : ""));
   });
   /* maneuver buttons follow the latched maneuver */
-  ["CLIMB", "DIVE", "GLIDE"].forEach(function (name) {
+  ["CLIMB", "DIVE", "GLIDE", "POWER"].forEach(function (name) {
     var b = R.mbtns[name];
     if (!b) return;
-    setClass(b, "manBtn" + (name === sim.maneuver ? " active" : ""));
+    setClass(b, "manBtn" + (name === "POWER" ? " power" : "") +
+                  (name === sim.maneuver ? " active" : ""));
   });
   if (show.on) {
     setText(R.pattern, "PATTERN: " + show.pattern + " · " + TECHNO_BPM + " BPM");
@@ -1568,13 +1651,15 @@ function updateReadouts() {
 })();
 
 /* ---------------------------------------------------------------------
-   MANEUVER BUTTONS — the three seats beside the sticks (owner order,
-   Dec 15, 2026): STRAIGHT CLIMB, STRAIGHT DIVE, GLIDE PATH. Same
-   latch grammar as the configuration seats; the model side lives in
+   MANEUVER BUTTONS — the four seats beside the sticks (owner order,
+   Dec 15, 2026): STRAIGHT CLIMB, STRAIGHT DIVE, GLIDE PATH, and
+   FULL POWER (added 13:05 EST with the 369 frame). Same latch
+   grammar as the configuration seats; the model side lives in
    pressManeuver / stepManeuver with the flight logic.
    --------------------------------------------------------------------- */
 (function buildManeuverButtons() {
-  [["mb_CLIMB", "CLIMB"], ["mb_DIVE", "DIVE"], ["mb_GLIDE", "GLIDE"]].forEach(function (cfg) {
+  [["mb_CLIMB", "CLIMB"], ["mb_DIVE", "DIVE"], ["mb_GLIDE", "GLIDE"],
+   ["mb_POWER", "POWER"]].forEach(function (cfg) {
     var b = el(cfg[0]);
     R.mbtns[cfg[1]] = b;
     b.addEventListener("click", function () { pressManeuver(cfg[1]); });
@@ -1957,6 +2042,18 @@ if (location.search.indexOf("cam=chase") !== -1) setCamMode("CHASE");
   for (var j = 0; j < 150; j++) { stepSim(0.02); stepView(0.02); }
 })();
 
+/* Bench hook: ?powerfly=<seconds> — settle to a locked hover, latch
+   FULL POWER and step the given seconds in fixed 0.02 s steps — how
+   the FULL POWER still in the record is captured. */
+(function powerFly() {
+  var m = /[?&]powerfly=([0-9.]+)/.exec(location.search);
+  if (!m) return;
+  var n = Math.round(parseFloat(m[1]) / 0.02);
+  for (var i = 0; i < 100; i++) stepSim(0.02);       // settle to a locked hover
+  pressManeuver("POWER");
+  for (var j = 0; j < n; j++) stepSim(0.02);
+})();
+
 /* Bench hook: ?ff=<seconds> fast-forwards the sim in fixed 0.02 s steps
    before the first frame — how the stills in RECORD.md were captured. */
 (function fastForward() {
@@ -2007,7 +2104,7 @@ if (location.search.indexOf("test=1") !== -1) {
       if (!sim.node.allLocked()) sawRelock = true;
     }
     rep.push("  cmd preset=" + sim.cmd.preset + " demand=" + sim.cmd.travelSpeedMps.toFixed(2) + " m/s" +
-             " (stick_shaping demo: 0.30 push -> DELTA at ~1.4 m/s)");
+             " (0.30 push -> DELTA; the shaping curve is the package's, the demand is priced at the 369 ceiling)");
     rep.push("  active=" + sim.activePreset + " locked=" + sim.node.allLocked() +
              " relockWindowSeen=" + sawRelock + " minScale=" + minScale.toFixed(2) +
              " speed=" + speedMps().toFixed(2) + " m/s");
@@ -2106,13 +2203,13 @@ if (location.search.indexOf("test=1") !== -1) {
     pathTrail = []; trailStepM = 0.35;
     sim.posE = 0.0; sim.posN = 0.0; sim.velE = 0.0; sim.velN = 0.0;   // clean stage, as Phase H
     setSticks(0, 0, 0, 0); run(1.0);
-    var glyphFollow = craftDrawScale(430);
+    var glyphFollow = craftDrawScale(CRAFT_DRAW_PX_M);
     setCamMode("CHASE");
     setSticks(0, 0, 1.00, 0);
     for (var ci = 0; ci < 400; ci++) { stepSim(DT); stepView(DT); }   // 8 s out at full push
     var distOut = camDistM();
     var chaseTarget = computeChaseTarget();
-    var glyphChase = craftDrawScale(430);
+    var glyphChase = craftDrawScale(CRAFT_DRAW_PX_M);
     setSticks(0, 0, 0, 0);
     for (var cj = 0; cj < 100; cj++) { stepSim(DT); stepView(DT); }   // settle, parked out
     rep.push("  camera planted at (" + cam.e.toFixed(1) + ", " + cam.n.toFixed(1) +
@@ -2123,7 +2220,7 @@ if (location.search.indexOf("test=1") !== -1) {
              " · faulted=" + sim.node.faulted);
     setCamMode("FOLLOW");
     rep.push("  back to FOLLOW: mode=" + cam.mode + " · glyph scale=" +
-             craftDrawScale(430).toFixed(0) + " px/m · speed=" + speedMps().toFixed(2));
+             craftDrawScale(CRAFT_DRAW_PX_M).toFixed(0) + " px/m · speed=" + speedMps().toFixed(2));
     rep.push("PHASE J — MANEUVER SEAT: STRAIGHT CLIMB (on its end, up the column in a spiral)");
     pathTrail = []; trailStepM = 0.35;
     sim.posE = 0.0; sim.posN = 0.0; sim.velE = 0.0; sim.velN = 0.0;
@@ -2150,8 +2247,8 @@ if (location.search.indexOf("test=1") !== -1) {
       }
     }
     rep.push("  seat ticks to RISING_SLOW_SPIN lock=" + jTicks +
-             " · climb rate=" + ((sim.altitudeM - jAlt0) / 10.0).toFixed(2) + " m/s (axis figure 5.66)" +
-             " · heading rate=" + (jHdgAcc / 10.0).toFixed(1) + " deg/s (orbital figure 40.5)" +
+             " · climb rate=" + ((sim.altitudeM - jAlt0) / 10.0).toFixed(2) + " m/s (sustained figure 7.70)" +
+             " · heading rate=" + (jHdgAcc / 10.0).toFixed(1) + " deg/s (orbital figure 55.1)" +
              " · spiral radius held " + jRMin.toFixed(1) + "-" + jRMax.toFixed(1) + " m (seat 8.0)" +
              " · faulted=" + sim.node.faulted);
     rep.push("  sentence=\"" + sim.cmd.sentence + "\"");
@@ -2161,20 +2258,20 @@ if (location.search.indexOf("test=1") !== -1) {
     var kTicks = 0, kAltPrev = null, kDiveRate = null;
     while (sim.maneuver === "DIVE" && kTicks < 1500) {
       stepSim(DT); kTicks++;
-      if (kTicks === 200 && sim.node.allLocked()) kAltPrev = sim.altitudeM;
-      if (kTicks === 300 && kAltPrev !== null)
-        kDiveRate = (kAltPrev - sim.altitudeM) / (100 * DT);
+      if (kTicks === 80 && sim.node.allLocked()) kAltPrev = sim.altitudeM;
+      if (kTicks === 130 && kAltPrev !== null)
+        kDiveRate = (kAltPrev - sim.altitudeM) / (50 * DT);
     }
     rep.push("  from " + kAltStart.toFixed(1) + " m · descent rate=" +
-             (kDiveRate === null ? "—" : kDiveRate.toFixed(2)) + " m/s (axis figure 8.00)" +
+             (kDiveRate === null ? "—" : kDiveRate.toFixed(2)) + " m/s (axis figure 30.00)" +
              " · ticks in the dive=" + kTicks +
-             " · pull-out at " + sim.altitudeM.toFixed(2) + " m (armed at 6.0)" +
+             " · pull-out at " + sim.altitudeM.toFixed(2) + " m (armed at 22.0)" +
              " · distance from the column axis at pull-out=" +
              Math.hypot(sim.posE - sim.columnE, sim.posN - sim.columnN).toFixed(2) + " m" +
              " · maneuver now=" + sim.maneuver + " · faulted=" + sim.node.faulted);
     rep.push("PHASE L — MANEUVER SEAT: GLIDE PATH (power off, ride the panel, deck it)");
     sim.posE = 0.0; sim.posN = 0.0; sim.velE = 0.0; sim.velN = 0.0;
-    sim.altitudeM = 30.0; sim.headingDeg = 90.0;
+    sim.altitudeM = 60.0; sim.headingDeg = 90.0;
     sim.maneuver = null; sim.maneuverSig = null;
     sim.manualPreset = "HOVER"; requestPreset("HOVER");
     setSticks(0, 0, 0, 0); run(2.0);
@@ -2183,11 +2280,11 @@ if (location.search.indexOf("test=1") !== -1) {
     var lAlt0 = sim.altitudeM, lE0 = sim.posE, lN0 = sim.posN, lThrust0 = sim.thrust[0];
     run(5.0);
     var lDist = Math.hypot(sim.posE - lE0, sim.posN - lN0);
-    rep.push("  forward speed=" + speedMps().toFixed(2) + " m/s (seat 6.0) · sink=" +
-             ((lAlt0 - sim.altitudeM) / 5.0).toFixed(2) + " m/s (seat 1.8) · glide ratio=" +
+    rep.push("  forward speed=" + speedMps().toFixed(2) + " m/s (seat 14.8) · sink=" +
+             ((lAlt0 - sim.altitudeM) / 5.0).toFixed(2) + " m/s (seat 4.44) · glide ratio=" +
              (lDist / (lAlt0 - sim.altitudeM)).toFixed(2) + " to 1 (seat 3.33)" +
              " · NOSE thrust on the glide=" + lThrust0.toFixed(2) +
-             " N (idle: 8% of the 1.77 N hover split) · faulted=" + sim.node.faulted);
+             " N (idle: 8% of the 0.49 N hover split) · faulted=" + sim.node.faulted);
     rep.push("  sentence=\"" + sim.cmd.sentence + "\"");
     var lTicks = 0;
     while (sim.maneuver !== null && lTicks < 2500) { stepSim(DT); lTicks++; }
@@ -2203,8 +2300,8 @@ if (location.search.indexOf("test=1") !== -1) {
     setSticks(0, 0, 0.4, 0); run(0.1);
     var mClimbReleased = sim.maneuver;
     setSticks(0, 0, 0, 0); run(1.0);
-    sim.altitudeM = 40.0;
-    pressManeuver("DIVE"); run(3.0);
+    sim.altitudeM = 120.0;
+    pressManeuver("DIVE"); run(2.0);
     var mDiveHeld = sim.maneuver;
     setSticks(0, 0, 0.4, 0); run(0.1);
     rep.push("  climb latched=" + mClimbHeld + " · stick move released it=" + (mClimbReleased === null) +
@@ -2212,6 +2309,29 @@ if (location.search.indexOf("test=1") !== -1) {
              " (GLIDE, never a drop) · faulted=" + sim.node.faulted);
     sim.maneuver = null; sim.maneuverSig = null;
     setSticks(0, 0, 0, 0); run(1.0);
+    rep.push("PHASE N — MANEUVER SEAT: FULL POWER (throttle up, maximum thrust on the travel axis)");
+    pathTrail = []; trailStepM = 0.35;
+    sim.posE = 0.0; sim.posN = 0.0; sim.velE = 0.0; sim.velN = 0.0;
+    sim.altitudeM = 12.0; sim.headingDeg = 0.0;
+    sim.maneuver = null; sim.maneuverSig = null;
+    sim.manualPreset = null; sim.manualStickSig = null;
+    setSticks(0, 0, 0, 0); run(1.0);
+    pressManeuver("POWER");
+    run(3.0);
+    rep.push("  from rest: speed=" + speedMps().toFixed(2) + " m/s (ceiling 30.00)" +
+             " · velocity az=" + (velocityAzDeg() === null ? "—" : velocityAzDeg().toFixed(1)) +
+             " deg (heading 000 — the punch runs on the travel axis)" +
+             " · thrust=" + sim.thrust.map(function (v) { return v.toFixed(2); }).join("/") +
+             " N (actuator maxima 6.24/6.24/6.24/4.68/4.68)" +
+             " · net force Z=" + sim.netForce[2].toFixed(2) + " N (full-power demand: 11.5 x the 2.44 N weight)" +
+             " · faulted=" + sim.node.faulted);
+    rep.push("  sentence=\"" + sim.cmd.sentence + "\"");
+    setSticks(0, 0, 0.4, 0); run(0.1);
+    var nReleased = sim.maneuver;
+    setSticks(0, 0, 0, 0); run(2.0);
+    rep.push("  stick move released the seat=" + (nReleased === null) +
+             " · speed bled back to=" + speedMps().toFixed(2) + " m/s under HOVER shaping" +
+             " · faulted=" + sim.node.faulted);
     rep.push("TEST DONE");
     var pre = el("testReport");
     pre.style.display = "block";
