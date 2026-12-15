@@ -341,7 +341,7 @@
       <div class="row"><span class="k">YAW RATE</span><span class="v" id="rYaw">0&deg;/s</span></div>
       <div class="row"><span class="k">THRUST SCALE</span><span class="v" id="rScale">1.00</span></div>
       <div class="row"><span class="k">LOCK</span><span class="v" id="rLock">ALL LOCKED</span></div>
-      <div class="row"><span class="k">CAMERA</span><span class="v" id="rCam">FOLLOW</span></div>
+      <div class="row"><span class="k">CAMERA</span><span class="v" id="rCam">STATION</span></div>
     </div>
 
     <div class="box">
@@ -365,7 +365,7 @@
     <div id="showRow">
       <button id="showBtn">SHOW MODE: OFF</button>
       <button id="trailBtn">CLEAR TRAIL</button>
-      <button id="camBtn">CAMERA: FOLLOW</button>
+      <button id="camBtn">CAMERA: STATION</button>
       <div id="beatLamp"></div>
       <span id="patternName">PATTERN: &mdash;</span>
     </div>
@@ -810,8 +810,8 @@ function computeTargetPxPerM() {
 }
 /* ---------------------------------------------------------------------
    OWNER AMENDMENT — CHASE CAMERA (Dec 15, 2026): a third-person seat.
-   FOLLOW is the original ride-along view: the frame centres on the
-   craft and the glyph flies at full drawing scale. CHASE plants a
+   FOLLOW was the original ride-along view: the frame centred on the
+   craft and the glyph flew at full drawing scale. CHASE plants a
    camera in the world where the pilot engages it; the frame centres
    between the camera and the craft and frames both (plus home and the
    trail), so the pilot flies the craft OUT and AWAY from the camera
@@ -821,6 +821,26 @@ function computeTargetPxPerM() {
    Toggling back to FOLLOW re-seats the ride-along exactly as before;
    toggling into CHASE again re-plants the camera at the craft.
    Rendering only — no flight-logic number changes; stepSim untouched.
+
+   OWNER GRADE — GROUND STATION CAMERA (Dec 15, 2026, 18:49 EST):
+   "same disease as the website — the camera doesn't fly away from
+   you, man. You can't fly away from the fucking camera." The tracking
+   centre + in-frame clamp shipped earlier the same day proved "in
+   frame" on the bench while his hand asked for "can depart": the
+   frame travelled with the craft, so the kite never left — the world
+   slid instead. The FOLLOW seat is now the GROUND STATION view (the
+   face calls it STATION): the viewpoint stands its ground at the
+   launch origin, the fit is computed FROM THE POST so the whole
+   working pattern plays inside one anchored frame, the centre only
+   pans — the camera turning its head from its post, capped — and
+   the glyph scales purely by range, so a departure reads as a
+   departure. The in-frame clamp is gone: nothing drags the frame
+   after the craft in either seat. CHASE keeps its planted post and
+   its fit; the two seats differ in where the post stands and the
+   pan/zoom feel, never in gluing. The internal mode key keeps the
+   name "FOLLOW" so the ?test=1 bench harness — which drives the
+   seat by that key and prints it — stays byte-identical; the face
+   never shows the key, it shows STATION.
    --------------------------------------------------------------------- */
 var cam = { mode: "FOLLOW", e: 0.0, n: 0.0 };   // chase camera's world seat
 var viewC = { e: 0.0, n: 0.0 };                // eased frame centre (world)
@@ -834,7 +854,10 @@ function setCamMode(mode) {
   }
   var b = el("camBtn");
   if (b) {
-    b.textContent = "CAMERA: " + mode;
+    /* the face names the seats as the pilot meets them: the anchored
+       ground-station view is STATION (internal key "FOLLOW", kept for
+       the bench harness); the planted third-person seat is CHASE */
+    b.textContent = "CAMERA: " + (mode === "CHASE" ? "CHASE" : "STATION");
     if (mode === "CHASE") b.classList.add("chase"); else b.classList.remove("chase");
   }
 }
@@ -866,6 +889,30 @@ function computeChaseTarget() {
   ce += sim.velE * 0.55; cn += sim.velN * 0.55;
   return { pxPerM: target, ce: ce, cn: cn };
 }
+/* GROUND STATION fit (owner grade, Dec 15, 2026, 18:49 EST): the
+   scale that lets the whole working pattern play inside a frame
+   anchored at the launch origin. The radius to hold is measured FROM
+   HOME — the farthest of the craft, its one-second lookahead point
+   and every trail point — plus a margin for the glyph's own reach,
+   so the spiral, the dive, the glide and the FULL POWER run out to
+   ~112 m all play inside the one frame and the kite is seen to
+   depart across it. The floor is lower than the ride-along's: an
+   anchored frame must be able to breathe all the way out. */
+var ANCHOR_PAN_FRAC = 0.30;        // the head turns at most 30% of the way toward the craft
+var ANCHOR_PAN_MAX_M = 18.0;       // ...and never more than 18 m off the post
+var ANCHOR_PX_MIN = 1.0;
+function computeAnchoredPxPerM() {
+  var maxR = Math.hypot(sim.posE, sim.posN);
+  var dLook = Math.hypot(sim.posE + sim.velE * 1.0, sim.posN + sim.velN * 1.0);
+  if (dLook > maxR) maxR = dLook;
+  for (var i = 0; i < pathTrail.length; i++) {
+    var d = Math.hypot(pathTrail[i].e, pathTrail[i].n);
+    if (d > maxR) maxR = d;
+  }
+  if (maxR < 6.0) return VIEW_PX_MAX;
+  var fit = 0.44 * Math.min(canvas.width, canvas.height) / (maxR + 6.0);
+  return Math.max(ANCHOR_PX_MIN, Math.min(VIEW_PX_MAX, fit));
+}
 function stepView(dt) {
   if (cam.mode === "CHASE") {
     var t = computeChaseTarget();
@@ -874,32 +921,35 @@ function stepView(dt) {
     viewC.e += (t.ce - viewC.e) * k;
     viewC.n += (t.cn - viewC.n) * k;
   } else {
-    var target = computeTargetPxPerM();
+    /* GROUND STATION (owner grade, Dec 15, 2026, 18:49 EST): the post
+       stands at the launch origin and does not travel. The scale fits
+       the pattern FROM THE POST (computeAnchoredPxPerM); the centre
+       eases only into a gentle pan — the camera turning its head from
+       its post: at most ANCHOR_PAN_FRAC of the way toward the craft,
+       never more than ANCHOR_PAN_MAX_M metres off home. No jump cut
+       to the craft, no clamp in drawSky: the kite departs across a
+       frame that stays home, shrinks with range, crosses the sky and
+       comes back — and if it ever ranges past the fitted field it
+       leaves the frame honestly, which is what flying away means.
+       (The tracking centre this replaces eased after the craft and
+       held it mid-field: the bench proved "in frame" while the
+       owner's hand asked for "can depart" — see the amendment block
+       above and RECORD.md.) */
+    var target = computeAnchoredPxPerM();
     view.pxPerM += (target - view.pxPerM) * (1.0 - Math.exp(-dt / 0.9));
-    /* TRACKING CENTRE (owner fix, Dec 15, 2026): FOLLOW no longer
-       hard-snaps the frame centre onto the craft — that was the glued
-       perspective he called out. The centre eases after the craft
-       with a velocity lead (0.45 s of travel, capped at 10 m), so the
-       triangle flies ACROSS a frame that pulls back with range and
-       speed, and eases home when it comes home. A far jump (a bench
-       step, a re-seat) cuts straight to the craft. drawSky's in-frame
-       clamp guarantees the craft regardless of the ease. */
-    var leadE = sim.velE * 0.45, leadN = sim.velN * 0.45;
-    var leadLen = Math.hypot(leadE, leadN);
-    if (leadLen > 10.0) { leadE *= 10.0 / leadLen; leadN *= 10.0 / leadLen; }
-    var tgtE = sim.posE + leadE, tgtN = sim.posN + leadN;
-    if (Math.hypot(tgtE - viewC.e, tgtN - viewC.n) > 25.0) {
-      viewC.e = tgtE; viewC.n = tgtN;
-    } else {
-      var kf = 1.0 - Math.exp(-dt / 0.35);
-      viewC.e += (tgtE - viewC.e) * kf;
-      viewC.n += (tgtN - viewC.n) * kf;
-    }
+    var panE = sim.posE * ANCHOR_PAN_FRAC, panN = sim.posN * ANCHOR_PAN_FRAC;
+    var panLen = Math.hypot(panE, panN);
+    if (panLen > ANCHOR_PAN_MAX_M) { panE *= ANCHOR_PAN_MAX_M / panLen; panN *= ANCHOR_PAN_MAX_M / panLen; }
+    var kf = 1.0 - Math.exp(-dt / 1.1);
+    viewC.e += (panE - viewC.e) * kf;
+    viewC.n += (panN - viewC.n) * kf;
   }
 }
-/* The craft glyph's drawing scale: full size riding along (FOLLOW);
-   in CHASE it rides the view scale down as the craft recedes, floored
-   so the Neo Knuckle rings and state words stay legible at distance. */
+/* The craft glyph's drawing scale: in the station view the range
+   ride lives in drawSky (the glyph scales with the anchored view);
+   in CHASE it rides the view scale down here as the craft recedes,
+   floored so the Neo Knuckle rings and state words stay legible at
+   distance. */
 function craftDrawScale(baseScale) {
   if (cam.mode !== "CHASE") return baseScale;
   return Math.max(110, baseScale * view.pxPerM / VIEW_PX_MAX);
@@ -1245,9 +1295,12 @@ function velocityAzDeg() {
 }
 
 /* ---------------------------------------------------------------------
-   RENDERING — top view, north up. FOLLOW: the camera rides the craft.
-   CHASE: a third-person camera planted in the world; the frame centres
-   between camera and craft and the craft is drawn out in the field.
+   RENDERING — top view, north up. STATION (the default seat): the
+   ground-station view — the frame is anchored at the launch origin,
+   fits the whole pattern from the post, and the craft departs across
+   it, shrinking with range. CHASE: a third-person camera planted in
+   the world; the frame centres between camera and craft and the craft
+   is drawn out in the field.
    Body FRD to screen: forward = heading direction, right = heading+90.
    --------------------------------------------------------------------- */
 var canvas = document.getElementById("sky");
@@ -1325,28 +1378,15 @@ function drawSky(nowMs) {
      frame loop has not run yet — the bench hooks draw that way) */
   var RSN = RS || snapshotSim();
 
-  /* the frame centre in world coords: the eased tracking centre in
-     FOLLOW (it eases after the craft with a velocity lead — stepView),
-     the eased camera↔craft midpoint in CHASE */
+  /* the frame centre in world coords: the anchored post with its
+     gentle pan in the station view (stepView), the eased
+     camera↔craft midpoint in CHASE. There is NO in-frame clamp here
+     any more (owner grade, Dec 15, 2026, 18:49 EST): the clamp that
+     used to pull the drawn centre after the craft and hold it
+     mid-field was the glue his hand rejected — the frame stands its
+     ground and the kite departs across it. */
   var vcE = viewC.e;
   var vcN = viewC.n;
-  /* IN-FRAME GUARANTEE (owner fix, Dec 15, 2026): whatever the easing
-     is doing, the drawn centre is pulled the minimum amount that
-     keeps the craft inside the middle box of the field — the triangle
-     can crowd its edge but can never leave the screen, at any speed,
-     in either camera mode, at either aspect. Rendering only. */
-  (function () {
-    var ppm = view.pxPerM;
-    if (!(ppm > 0)) return;
-    var ccx = W / 2, ccy = (W < 560 ? H * 0.46 : H / 2);
-    var kx0 = ccx + (RSN.posE - vcE) * ppm;
-    var ky0 = ccy - (RSN.posN - vcN) * ppm;
-    var bx = 0.32 * W, by = 0.32 * H;
-    if (kx0 < ccx - bx) vcE -= (ccx - bx - kx0) / ppm;
-    if (kx0 > ccx + bx) vcE += (kx0 - (ccx + bx)) / ppm;
-    if (ky0 < ccy - by) vcN += (ccy - by - ky0) / ppm;
-    if (ky0 > ccy + by) vcN -= (ky0 - (ccy + by)) / ppm;
-  })();
 
   /* ground grid: one line every 10 m, scrolling with the camera */
   var pxPerM = view.pxPerM;
@@ -1431,9 +1471,9 @@ function drawSky(nowMs) {
   var leanTgt = Math.max(-0.30, Math.min(0.30, aRight * 0.011));
   drawSky._lean += (leanTgt - drawSky._lean) * (1 - Math.exp(-fdt / 0.18));
   var lean = drawSky._lean;
-  /* the craft's screen point: near the frame centre in FOLLOW (the
-     tracking centre eases after it, clamped in-frame above); out in
-     the field in CHASE */
+  /* the craft's screen point: wherever the anchored frame puts it —
+     at the post when it sits at home, out at the field's reach when
+     it has flown away from the camera, in either seat */
   var kx = cx + (RSN.posE - vcE) * pxPerM, ky = cy - (RSN.posN - vcN) * pxPerM;
   /* px per metre on the craft drawing. On narrow fields the craft scales
      down (and rides a touch high, see cy above) so the Neo Knuckle
@@ -1445,17 +1485,18 @@ function drawSky(nowMs) {
     Math.max(190, Math.min(300, W * (W <= 400 ? 0.55 : 0.60))) / 430.0;
   var followScale = craftScale;
   craftScale = craftDrawScale(craftScale);
-  /* VIEW RIDE (owner fix, Dec 15, 2026): in FOLLOW the glyph now rides
-     the view scale down as the frame pulls back. Before this, the
-     world zoomed out but the glyph stayed at full drawing scale,
-     glued dead centre — the zoom read as nothing and the craft could
-     not be seen to fly. Floored at 0.22 so the triangle stays a
-     trackable mark at full excursion. (CHASE already rides the view
-     down inside craftDrawScale.) */
+  /* VIEW RIDE (owner fix, Dec 15, 2026; floor lowered on his ground-
+     station grade, 18:49 EST): outside CHASE the glyph rides the view
+     scale down as the frame pulls back, so range itself shrinks the
+     triangle — near is big, far is small, and a departure reads as a
+     departure. The floor is 0.10 of full size: at the anchored fit's
+     full excursion (~112 m) the glyph is a small trackable mark with
+     its aggregate lock word, not a centre-stage triangle. (CHASE
+     rides the view down inside craftDrawScale.) */
   if (cam.mode !== "CHASE") {
     var ride = view.pxPerM / VIEW_PX_MAX;
     if (ride > 1.0) ride = 1.0;
-    if (ride < 0.22) ride = 0.22;
+    if (ride < 0.10) ride = 0.10;
     craftScale *= ride;
   }
   /* glyph furniture factor: 1 whenever the glyph flies at its FOLLOW
@@ -1708,7 +1749,7 @@ function updateReadouts() {
   else if (node.allLocked()) { setText(R.lock, "ALL LOCKED"); setClass(R.lock, "v"); }
   else { setText(R.lock, "RE-LOCKING — THRUST CAPPED"); setClass(R.lock, "v warn"); }
   setText(R.sentence, sim.cmd.sentence);
-  setText(R.cam, cam.mode === "CHASE" ? "CHASE · " + camDistM().toFixed(0) + " m" : "FOLLOW");
+  setText(R.cam, cam.mode === "CHASE" ? "CHASE · " + camDistM().toFixed(0) + " m" : "STATION · " + Math.hypot(sim.posE, sim.posN).toFixed(0) + " m");
 
   TIP_NAMES.forEach(function (n, i) {
     var mach = sim.node.machines[n], tip = sim.node.tips[n];
@@ -2047,9 +2088,11 @@ el("trailBtn").addEventListener("click", function () {
   pathTrail = [];
   show.trail = [];
 });
-/* CAMERA seat — FOLLOW rides along (the original view); CHASE plants a
-   third-person camera in the world where the pilot stands (chase camera
-   amendment). A simulator surface control, not a craft control. */
+/* CAMERA seat — STATION is the anchored ground-station view (the
+   original ride-along's replacement, owner grade Dec 15, 2026, 18:49
+   EST); CHASE plants a third-person camera in the world where the
+   pilot stands (chase camera amendment). A simulator surface control,
+   not a craft control. */
 el("camBtn").addEventListener("click", function () {
   setCamMode(cam.mode === "CHASE" ? "FOLLOW" : "CHASE");
 });
